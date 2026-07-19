@@ -1,0 +1,101 @@
+version: "3.9"
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: aegis-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-aegis}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-aegis_password}
+      POSTGRES_DB: ${POSTGRES_DB:-aegis_governance}
+    ports:
+      - "5432:5432"
+    volumes:
+      - aegis_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-aegis} -d ${POSTGRES_DB:-aegis_governance}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: aegis-backend
+    restart: unless-stopped
+    environment:
+      # The backend reads DATABASE_URL (preferred) or DB_URL.
+      DATABASE_URL: ${DATABASE_URL:-postgresql://aegis:aegis_password@postgres:5432/aegis_governance}
+      DB_URL: ${DB_URL:-postgresql+psycopg://aegis:aegis_password@postgres:5432/aegis_governance}
+      # Path to the opena2a CLI inside the container. The binary is NOT bundled
+      # in the image by default; it is expected in the aegis-opena2a volume
+      # (see below). When absent, scans degrade gracefully to a mocked result.
+      OPENA2A_PATH: ${OPENA2A_PATH:-/opt/opena2a/opena2a}
+      OPENA2A_TIMEOUT: ${OPENA2A_TIMEOUT:-120}
+      POLICY_SYNC_INTERVAL: ${POLICY_SYNC_INTERVAL:-60}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      # --- Week 3: tamper-evident audit + alerting ----------------------- #
+      AEGIS_AUDIT_HMAC_SECRET: ${AEGIS_AUDIT_HMAC_SECRET:-}
+      SLACK_WEBHOOK_URL: ${SLACK_WEBHOOK_URL:-}
+      EMAIL_SMTP_HOST: ${EMAIL_SMTP_HOST:-}
+      EMAIL_SMTP_PORT: ${EMAIL_SMTP_PORT:-587}
+      EMAIL_SMTP_USER: ${EMAIL_SMTP_USER:-}
+      EMAIL_SMTP_PASSWORD: ${EMAIL_SMTP_PASSWORD:-}
+      EMAIL_SMTP_FROM: ${EMAIL_SMTP_FROM:-}
+      EMAIL_ALERT_TO: ${EMAIL_ALERT_TO:-}
+      EMAIL_SMTP_USE_TLS: ${EMAIL_SMTP_USE_TLS:-true}
+      GOVERNANCE_SCORE_ALERT_THRESHOLD: ${GOVERNANCE_SCORE_ALERT_THRESHOLD:-50}
+      # --- Week 4: OPA, auth, rate limiting ------------------------------ #
+      OPA_POLICY_PATH: ${OPA_POLICY_PATH:-policies/policies.rego}
+      OPA_PATH: ${OPA_PATH:-opa}
+      OPA_SYNC_INTERVAL: ${OPA_SYNC_INTERVAL:-300}
+      AEGIS_AUTH_ENABLED: ${AEGIS_AUTH_ENABLED:-false}
+      AEGIS_ADMIN_API_KEY: ${AEGIS_ADMIN_API_KEY:-aegis-admin-dev-key}
+      AEGIS_RATE_LIMIT_ENABLED: ${AEGIS_RATE_LIMIT_ENABLED:-false}
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    # `aegis-opena2a` is a named volume meant to hold the opena2a binary.
+    # Populate it once (from a host that has opena2a installed):
+    #   docker run --rm -v aegis-opena2a:/mnt alpine sh -c \
+    #     "cp /host/opena2a /mnt/opena2a && chmod +x /mnt/opena2a"
+    # Leaving it empty is safe — scans fall back to a mocked result.
+    volumes:
+      - aegis-opena2a:/opt/opena2a:ro
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8000/health"]
+      interval: 15s
+      timeout: 5s
+      start_period: 20s
+      retries: 5
+    command: >
+      sh -c "alembic upgrade head &&
+             python -m scripts.seed_policies &&
+             uvicorn src.main:app --host 0.0.0.0 --port 8000"
+
+  dashboard-ui:
+    build:
+      context: ./dashboard-ui
+      dockerfile: Dockerfile
+    container_name: aegis-dashboard-ui
+    restart: unless-stopped
+    ports:
+      - "5173:80"
+    depends_on:
+      - backend
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+volumes:
+  aegis_pgdata:
+    driver: local
+  aegis-opena2a:
+    driver: local

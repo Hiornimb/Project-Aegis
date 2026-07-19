@@ -1,0 +1,20 @@
+# Webhook configuration for the k8s-aibom controller.
+#
+# The ConfigMap supplies the webhook sink URL pointing at the Project Aegis
+# backend service inside the cluster. The controller reads this at startup
+# (see controller.yaml env.WEBHOOK_SINK_URL).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: k8s-aibom-config
+  namespace: aegis-system
+  labels:
+    app.kubernetes.io/name: k8s-aibom
+data:
+  # The backend Service is defined in kubernetes/backend/service.yaml.
+  # Adjust this URL if you deploy the backend to a different namespace/port.
+  webhook_sink_url: "http://backend.aegis-system.svc.cluster.local:8000/webhook/mlbom"
+  # Comma-separated list of namespaces to exclude from scanning.
+  excluded_namespaces: "kube-system,kube-public,kube-node-lease"
+  # Output format posted to the webhook sink.
+  output_format: "json"

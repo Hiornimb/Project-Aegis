@@ -1,0 +1,121 @@
+{{- if .Values.backend.enabled | default true }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "aegis.fullname" . }}-backend
+  labels:
+    {{- include "aegis.backendLabels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.backend.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "aegis.backendLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "aegis.backendLabels" . | nindent 8 }}
+      annotations:
+        checksum/config: {{ toJson .Values.backend.env | sha256sum }}
+        {{- with .Values.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      {{- with .Values.global.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: backend
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          image: {{ include "aegis.image" (dict "registry" .Values.global.imageRegistry "repository" .Values.backend.image.repository "tag" .Values.backend.image.tag) }}
+          imagePullPolicy: {{ .Values.backend.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: 8000
+              protocol: TCP
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "aegis.fullname" . }}-secrets
+                  key: database-url
+            - name: AEGIS_AUDIT_HMAC_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "aegis.fullname" . }}-secrets
+                  key: audit-hmac-secret
+            - name: AEGIS_ADMIN_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "aegis.fullname" . }}-secrets
+                  key: admin-api-key
+            - name: SLACK_WEBHOOK_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "aegis.fullname" . }}-secrets
+                  key: slack-webhook-url
+                  optional: true
+            - name: LOG_LEVEL
+              value: {{ .Values.backend.env.logLevel | quote }}
+            - name: ENVIRONMENT
+              value: {{ .Values.backend.env.environment | quote }}
+            - name: OPENA2A_PATH
+              value: {{ .Values.backend.env.opena2aPath | quote }}
+            - name: OPENA2A_TIMEOUT
+              value: {{ .Values.backend.env.opena2aTimeout | quote }}
+            - name: POLICY_SYNC_INTERVAL
+              value: {{ .Values.backend.env.policySyncInterval | quote }}
+            - name: OPA_POLICY_PATH
+              value: {{ .Values.backend.env.opaPolicyPath | quote }}
+            - name: OPA_SYNC_INTERVAL
+              value: {{ .Values.backend.env.opaSyncInterval | quote }}
+            - name: GOVERNANCE_SCORE_ALERT_THRESHOLD
+              value: {{ .Values.backend.env.governanceScoreAlertThreshold | quote }}
+            - name: AEGIS_RATE_LIMIT_ENABLED
+              value: {{ .Values.backend.env.rateLimitEnabled | quote }}
+            - name: AEGIS_AUTH_ENABLED
+              value: {{ .Values.backend.env.authEnabled | quote }}
+          {{- if .Values.backend.healthcheck.enabled }}
+          livenessProbe:
+            httpGet:
+              path: {{ .Values.backend.healthcheck.path }}
+              port: http
+            initialDelaySeconds: {{ .Values.backend.healthcheck.initialDelaySeconds }}
+            periodSeconds: {{ .Values.backend.healthcheck.periodSeconds }}
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: http
+            initialDelaySeconds: {{ .Values.backend.healthcheck.initialDelaySeconds }}
+            periodSeconds: {{ .Values.backend.healthcheck.periodSeconds }}
+          {{- end }}
+          resources:
+            {{- toYaml .Values.backend.resources | nindent 12 }}
+          {{- if .Values.backend.opaPolicyConfigMap }}
+          volumeMounts:
+            - name: opa-policies
+              mountPath: /app/policies
+              readOnly: true
+          {{- end }}
+      {{- if .Values.backend.opaPolicyConfigMap }}
+      volumes:
+        - name: opa-policies
+          configMap:
+            name: {{ .Values.backend.opaPolicyConfigMap }}
+      {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+{{- end }}

@@ -1,0 +1,52 @@
+# RBAC for the k8s-aibom controller.
+# Grants list/watch/get on pods, deployments, and CRDs so the controller can
+# discover AI workloads and emit ML-BOM documents.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: k8s-aibom-controller
+  namespace: aegis-system
+  labels:
+    app.kubernetes.io/name: k8s-aibom
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: aegis-k8s-aibom-controller
+  labels:
+    app.kubernetes.io/name: k8s-aibom
+rules:
+  # Discover running AI workloads.
+  - apiGroups: [""]
+    resources: ["pods", "pods/log", "namespaces", "configmaps"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["apps"]
+    resources: ["deployments", "replicasets", "statefulsets", "daemonsets"]
+    verbs: ["get", "list", "watch"]
+  # Read CRDs that describe model servers / inference workloads.
+  - apiGroups: ["apiextensions.k8s.io"]
+    resources: ["customresourcedefinitions"]
+    verbs: ["get", "list", "watch"]
+  # Common AI/ML operator CRDs (best-effort discovery).
+  - apiGroups: ["serving.kserve.io", "kubeflow.org", "mlflow.org"]
+    resources: ["*"]
+    verbs: ["get", "list", "watch"]
+  # Emit events for visibility.
+  - apiGroups: [""]
+    resources: ["events"]
+    verbs: ["create", "patch", "update"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: aegis-k8s-aibom-controller
+  labels:
+    app.kubernetes.io/name: k8s-aibom
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: aegis-k8s-aibom-controller
+subjects:
+  - kind: ServiceAccount
+    name: k8s-aibom-controller
+    namespace: aegis-system

@@ -1,0 +1,69 @@
+# Project Aegis backend deployment.
+#
+# NOTE: For a local Minikube/Kind cluster, build the backend image and load it
+# into the cluster, then set BACKEND_IMAGE accordingly:
+#   docker build -t aegis-backend:0.1.0 ./backend
+#   minikube image load aegis-backend:0.1.0     # or: kind load docker-image aegis-backend:0.1.0
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: aegis-backend
+  namespace: aegis-system
+  labels:
+    app.kubernetes.io/name: aegis-backend
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: aegis-backend
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: aegis-backend
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        fsGroup: 65532
+      containers:
+        - name: backend
+          image: aegis-backend:0.1.0   # override via kustomize/set-image in production
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8000
+          env:
+            - name: DB_URL
+              value: "postgresql+psycopg://aegis:aegis_password@postgres.aegis-system.svc.cluster.local:5432/aegis_governance"
+            - name: OPENA2A_PATH
+              value: "opena2a"
+            - name: OPENA2A_TIMEOUT
+              value: "120"
+            - name: LOG_LEVEL
+              value: "info"
+            - name: ENVIRONMENT
+              value: "production"
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 30
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 1000m
+              memory: 512Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]

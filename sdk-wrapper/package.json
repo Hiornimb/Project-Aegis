@@ -1,0 +1,30 @@
+{
+  "name": "@aegis/governance-wrapper",
+  "version": "0.1.0",
+  "description": "TypeScript wrapper around governance-sdk for Project Aegis",
+  "license": "MIT",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "check": "tsc --noEmit",
+    "clean": "rimraf dist"
+  },
+  "dependencies": {
+    "governance-sdk": "^0.18.1"
+  },
+  "peerDependencies": {
+    "langchain": "^1.0.0"
+  },
+  "peerDependenciesMeta": {
+    "langchain": { "optional": true }
+  },
+  "devDependencies": {
+    "typescript": "^5.4.5",
+    "rimraf": "^5.0.5",
+    "@types/node": "^20.12.12"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

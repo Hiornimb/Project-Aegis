@@ -1,0 +1,73 @@
+# k8s-aibom controller deployment.
+#
+# Discovers AI workloads in the cluster, builds ML-BOM documents, and posts
+# them to the configured webhook sink (the Project Aegis backend).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: k8s-aibom-controller
+  namespace: aegis-system
+  labels:
+    app.kubernetes.io/name: k8s-aibom
+    app.kubernetes.io/component: controller
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: k8s-aibom
+      app.kubernetes.io/component: controller
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: k8s-aibom
+        app.kubernetes.io/component: controller
+    spec:
+      serviceAccountName: k8s-aibom-controller
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        fsGroup: 65532
+      containers:
+        - name: controller
+          image: gcr.io/googlecloudplatform/ai-bom-controller:latest
+          imagePullPolicy: IfNotPresent
+          args:
+            - --webhook-sink=$(WEBHOOK_SINK_URL)
+            - --namespace=$(WATCH_NAMESPACE)
+            - --resync-interval=60s
+            - --log-level=info
+          env:
+            - name: WEBHOOK_SINK_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: k8s-aibom-config
+                  key: webhook_sink_url
+            - name: WATCH_NAMESPACE
+              value: ""  # empty = watch all namespaces
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8081
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: 8081
+            initialDelaySeconds: 5
+            periodSeconds: 10
+      terminationGracePeriodSeconds: 30

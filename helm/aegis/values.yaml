@@ -1,0 +1,142 @@
+# =============================================================================
+# Project Aegis — Helm values
+# =============================================================================
+
+# --- Global ---
+global:
+  imageRegistry: ""
+  imagePullSecrets: []
+  storageClass: ""
+
+# --- Backend ---
+backend:
+  replicaCount: 2
+  image:
+    repository: ghcr.io/example/aegis-backend
+    tag: "0.4.0"
+    pullPolicy: IfNotPresent
+  service:
+    type: ClusterIP
+    port: 8000
+  resources:
+    requests:
+      cpu: 250m
+      memory: 256Mi
+    limits:
+      cpu: 1000m
+      memory: 1Gi
+  # Application-level config (env vars).
+  env:
+    logLevel: info
+    environment: production
+    opena2aPath: /opt/opena2a/opena2a
+    opena2aTimeout: "120"
+    policySyncInterval: "60"
+    opaPolicyPath: policies/policies.rego
+    opaSyncInterval: "300"
+    governanceScoreAlertThreshold: "50"
+    rateLimitEnabled: "false"
+    authEnabled: "false"
+  # Secrets — set these in your override values, NOT here.
+  secrets:
+    databaseUrl: ""           # postgresql://aegis:changeme@postgres:5432/aegis_governance
+    auditHmacSecret: ""       # high-entropy HMAC key for the audit chain
+    adminApiKey: ""           # admin API key for HITL approvals
+    slackWebhookUrl: ""
+    smtpHost: ""
+    smtpUser: ""
+    smtpPassword: ""
+    smtpFrom: ""
+    emailAlertTo: ""
+  # Mount the OPA/Rego policy bundle from a ConfigMap (GitOps).
+  opaPolicyConfigMap: ""
+  healthcheck:
+    enabled: true
+    path: /health
+    initialDelaySeconds: 20
+    periodSeconds: 15
+
+# --- Dashboard UI ---
+dashboard:
+  enabled: true
+  replicaCount: 2
+  image:
+    repository: ghcr.io/example/aegis-dashboard-ui
+    tag: "0.4.0"
+    pullPolicy: IfNotPresent
+  service:
+    type: ClusterIP
+    port: 80
+  resources:
+    requests:
+      cpu: 100m
+      memory: 64Mi
+    limits:
+      cpu: 250m
+      memory: 128Mi
+
+# --- PostgreSQL ---
+postgres:
+  enabled: true               # set false to use an external DB (set backend.secrets.databaseUrl)
+  image:
+    repository: postgres
+    tag: "16-alpine"
+    pullPolicy: IfNotPresent
+  auth:
+    username: aegis
+    password: aegis_password   # override in production!
+    database: aegis_governance
+  persistence:
+    enabled: true
+    size: 10Gi
+    storageClass: ""
+  service:
+    port: 5432
+
+# --- Ingress ---
+ingress:
+  enabled: false
+  className: nginx
+  annotations: {}
+  hosts:
+    - host: aegis.example.com
+      paths:
+        - path: /
+          service: dashboard
+          port: 80
+        - path: /api
+          service: backend
+          port: 8000
+        - path: /ws
+          service: backend
+          port: 8000
+  tls: []
+  #  - secretName: aegis-tls
+  #    hosts:
+  #      - aegis.example.com
+
+# --- Monitoring ---
+monitoring:
+  # When true, a ServiceMonitor is created for Prometheus Operator scraping.
+  serviceMonitor:
+    enabled: false
+    namespace: monitoring
+    interval: 30s
+    scrapeTimeout: 10s
+  # Grafana dashboard ConfigMap (provisioned from grafana/dashboards/).
+  grafanaDashboard:
+    enabled: false
+    namespace: monitoring
+
+# --- Pod-level ---
+podAnnotations: {}
+podSecurityContext:
+  fsGroup: 10001
+securityContext:
+  runAsNonRoot: true
+  runAsUser: 10001
+  runAsGroup: 10001
+  readOnlyRootFilesystem: false
+nodeSelector: {}
+tolerations: []
+affinity: {}

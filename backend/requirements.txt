@@ -1,0 +1,26 @@
+# --- Web framework ---
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+# Explicit WebSocket impl (also pulled in by uvicorn[standard]); pinned so the
+# /ws/policy-sync endpoint is always available.
+websockets==13.1
+pydantic==2.10.4
+pydantic-settings==2.7.1
+
+# --- Database ---
+SQLAlchemy==2.0.36
+psycopg[binary]>=3.2.3,<4
+alembic==1.14.0
+
+# --- Utils ---
+python-dotenv==1.0.1
+
+# --- Week 4: monitoring / reports / rate limiting ---
+prometheus-client==0.21.1
+reportlab>=4.2.0
+slowapi==0.1.9
+
+# --- Dev / test ---
+pytest==8.3.4
+httpx==0.28.1
+ruff==0.8.4

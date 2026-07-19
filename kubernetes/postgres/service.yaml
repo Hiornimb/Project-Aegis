@@ -1,0 +1,17 @@
+# PostgreSQL service for Project Aegis.
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: aegis-system
+  labels:
+    app.kubernetes.io/name: aegis-postgres
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: aegis-postgres
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: 5432
+      protocol: TCP

@@ -1,0 +1,23 @@
+{
+  "name": "@aegis/demo-agent",
+  "version": "0.1.0",
+  "description": "Demo LangChain agent guarded by the Project Aegis governance wrapper",
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "start": "ts-node langchain-agent.ts",
+    "check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "langchain": "^1.5.3",
+    "governance-sdk": "^0.18.1"
+  },
+  "devDependencies": {
+    "typescript": "^5.4.5",
+    "ts-node": "^10.9.2",
+    "@types/node": "^20.12.12"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

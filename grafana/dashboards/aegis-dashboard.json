@@ -1,0 +1,120 @@
+{
+  "annotations": { "list": [] },
+  "title": "Project Aegis — Governance Overview",
+  "uid": "aegis-overview",
+  "version": 1,
+  "schemaVersion": 39,
+  "tags": ["aegis", "ai-governance"],
+  "timezone": "browser",
+  "time": { "from": "now-6h", "to": "now" },
+  "refresh": "30s",
+  "panels": [
+    {
+      "id": 1,
+      "title": "Compliance Score",
+      "type": "gauge",
+      "gridPos": { "h": 6, "w": 6, "x": 0, "y": 0 },
+      "fieldConfig": {
+        "defaults": {
+          "min": 0, "max": 100,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "red", "value": null },
+              { "color": "orange", "value": 50 },
+              { "color": "green", "value": 80 }
+            ]
+          },
+          "unit": "short"
+        }
+      },
+      "targets": [{ "expr": "aegis_governance_score", "legendFormat": "score", "refId": "A" }]
+    },
+    {
+      "id": 2,
+      "title": "Total vs Governed Workloads",
+      "type": "stat",
+      "gridPos": { "h": 6, "w": 6, "x": 6, "y": 0 },
+      "fieldConfig": { "defaults": { "unit": "short" } },
+      "targets": [
+        { "expr": "aegis_total_workloads", "legendFormat": "Total", "refId": "A" },
+        { "expr": "aegis_governed_workloads", "legendFormat": "Governed", "refId": "B" }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Policy Violations",
+      "type": "stat",
+      "gridPos": { "h": 6, "w": 6, "x": 12, "y": 0 },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "thresholds": { "mode": "absolute", "steps": [
+            { "color": "green", "value": null },
+            { "color": "red", "value": 1 }
+          ] }
+        }
+      },
+      "targets": [{ "expr": "aegis_violations_total", "legendFormat": "violations", "refId": "A" }]
+    },
+    {
+      "id": 4,
+      "title": "Connected Agents (WebSocket)",
+      "type": "stat",
+      "gridPos": { "h": 6, "w": 6, "x": 18, "y": 0 },
+      "fieldConfig": { "defaults": { "unit": "short" } },
+      "targets": [{ "expr": "aegis_ws_connections", "legendFormat": "agents", "refId": "A" }]
+    },
+    {
+      "id": 5,
+      "title": "Audit Events (by action)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 6 },
+      "fieldConfig": { "defaults": { "unit": "short" } },
+      "targets": [
+        { "expr": "sum by (action) (rate(aegis_audit_events_total[5m]))", "legendFormat": "{{action}}", "refId": "A" }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "Scan Duration (seconds)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 6 },
+      "fieldConfig": { "defaults": { "unit": "s" } },
+      "targets": [
+        { "expr": "histogram_quantile(0.95, sum by (le) (rate(aegis_scan_duration_seconds_bucket[5m])))", "legendFormat": "p95", "refId": "A" },
+        { "expr": "histogram_quantile(0.50, sum by (le) (rate(aegis_scan_duration_seconds_bucket[5m])))", "legendFormat": "p50", "refId": "B" }
+      ]
+    },
+    {
+      "id": 7,
+      "title": "Shadow-AI Detections (by signal)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 14 },
+      "fieldConfig": { "defaults": { "unit": "short" } },
+      "targets": [
+        { "expr": "sum by (signal) (rate(aegis_shadow_ai_detections_total[15m]))", "legendFormat": "{{signal}}", "refId": "A" }
+      ]
+    },
+    {
+      "id": 8,
+      "title": "Alerts Dispatched (by type)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 14 },
+      "fieldConfig": { "defaults": { "unit": "short" } },
+      "targets": [
+        { "expr": "sum by (event_type) (rate(aegis_alerts_total[15m]))", "legendFormat": "{{event_type}}", "refId": "A" }
+      ]
+    },
+    {
+      "id": 9,
+      "title": "HITL Approvals (by status)",
+      "type": "bargauge",
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 22 },
+      "fieldConfig": { "defaults": { "unit": "short" } },
+      "targets": [
+        { "expr": "sum by (status) (aegis_approvals_total)", "legendFormat": "{{status}}", "refId": "A" }
+      ]
+    }
+  ]
+}
