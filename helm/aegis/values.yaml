@@ -37,17 +37,17 @@ backend:
     governanceScoreAlertThreshold: "50"
     rateLimitEnabled: "false"
     authEnabled: "false"
-  # Secrets — set these in your override values, NOT here.
+  # Secrets — DUMMY VALUES FOR LOCAL TESTING
   secrets:
-    databaseUrl: ""           # postgresql://aegis:changeme@postgres:5432/aegis_governance
-    auditHmacSecret: ""       # high-entropy HMAC key for the audit chain
-    adminApiKey: ""           # admin API key for HITL approvals
-    slackWebhookUrl: ""
-    smtpHost: ""
-    smtpUser: ""
-    smtpPassword: ""
-    smtpFrom: ""
-    emailAlertTo: ""
+    databaseUrl: "postgresql://aegis:changeme@postgres:5432/aegis_governance"
+    auditHmacSecret: "my-super-secret-hmac-key-12345-abcde"
+    adminApiKey: "admin-key-98765-xyz"
+    slackWebhookUrl: "https://hooks.slack.com/services/DUMMY/DUMMY/DUMMY"
+    smtpHost: "smtp.gmail.com"
+    smtpUser: "dummy@gmail.com"
+    smtpPassword: "dummy-password-123"
+    smtpFrom: "dummy@gmail.com"
+    emailAlertTo: "admin@local.com"
   # Mount the OPA/Rego policy bundle from a ConfigMap (GitOps).
   opaPolicyConfigMap: ""
   healthcheck:
