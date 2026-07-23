@@ -266,7 +266,7 @@ def update_one(
     return PolicyOut.model_validate(policy)
 
 
-@router.delete("/{policy_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/{policy_id}", status_code=status.HTTP_204_NO_CONTENT, response_model=None)
 def delete_one(
     policy_id: int,
     request: Request,

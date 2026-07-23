@@ -1,0 +1,46 @@
+# Root .dockerignore — keeps the build context lean for the single-container
+# Dockerfile (build context = repo root). Excludes anything not needed to
+# build the backend + dashboard.
+
+# VCS
+.git
+.gitignore
+.github
+
+# Local env / secrets
+.env
+.env.*
+!.env.example
+
+# Python
+**/__pycache__
+**/*.pyc
+**/*.pyo
+**/.pytest_cache
+**/.ruff_cache
+**/*.egg-info
+backend/.venv
+backend/venv
+
+# Node
+**/node_modules
+**/dist
+**/.vite
+**/.parcel-cache
+
+# Build artifacts / docker
+**/Dockerfile
+**/.dockerignore
+docker-compose*.yml
+
+# Editor / OS
+**/.vscode
+**/.idea
+**/.DS_Store
+
+# Heavy dev-only dirs not needed in the production image
+kubernetes
+helm
+grafana
+sdk-wrapper
+demo-agents

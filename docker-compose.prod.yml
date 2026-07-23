@@ -1,0 +1,107 @@
+# =============================================================================
+# Project Aegis — production docker-compose
+# =============================================================================
+# Full three-service stack: PostgreSQL + FastAPI backend + nginx-served
+# dashboard. Use this when you want the frontend and backend as separate
+# containers (e.g. self-hosting on a VPS, or any host that runs Docker
+# Compose).
+#
+# For Render Free Tier prefer the SINGLE-container image (root ./Dockerfile)
+# plus the render.yaml blueprint — Render does not run docker-compose.
+#
+# Usage:
+#   cp .env.example .env   # then edit secrets (AEGIS_AUDIT_HMAC_SECRET, etc.)
+#   docker compose -f docker-compose.prod.yml up -d --build
+#
+#   backend:   http://localhost:8000  (docs at /docs, metrics at /metrics)
+#   dashboard: http://localhost:8080
+# =============================================================================
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: aegis-postgres-prod
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-aegis}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      POSTGRES_DB: ${POSTGRES_DB:-aegis_governance}
+    volumes:
+      - aegis_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-aegis} -d ${POSTGRES_DB:-aegis_governance}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: aegis-backend-prod
+    restart: unless-stopped
+    environment:
+      # Both variables point at the same DB. DATABASE_URL is preferred by the
+      # app; DB_URL is kept for backward compat / alembic. A bare postgresql://
+      # URL is auto-rewritten to the psycopg driver.
+      DATABASE_URL: ${DATABASE_URL:-postgresql://aegis:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-aegis_governance}}
+      DB_URL: ${DB_URL:-postgresql+psycopg://aegis:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-aegis_governance}}
+      ENVIRONMENT: production
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      OPENA2A_PATH: ${OPENA2A_PATH:-/opt/opena2a/opena2a}
+      OPENA2A_TIMEOUT: ${OPENA2A_TIMEOUT:-120}
+      POLICY_SYNC_INTERVAL: ${POLICY_SYNC_INTERVAL:-60}
+      # --- Security: MUST set in production -------------------------------- #
+      AEGIS_AUDIT_HMAC_SECRET: ${AEGIS_AUDIT_HMAC_SECRET:?AEGIS_AUDIT_HMAC_SECRET is required}
+      AEGIS_AUTH_ENABLED: ${AEGIS_AUTH_ENABLED:-false}
+      AEGIS_ADMIN_API_KEY: ${AEGIS_ADMIN_API_KEY:?AEGIS_ADMIN_API_KEY is required}
+      AEGIS_RATE_LIMIT_ENABLED: ${AEGIS_RATE_LIMIT_ENABLED:-false}
+      # --- Alerting (optional) -------------------------------------------- #
+      SLACK_WEBHOOK_URL: ${SLACK_WEBHOOK_URL:-}
+      EMAIL_SMTP_HOST: ${EMAIL_SMTP_HOST:-}
+      EMAIL_SMTP_PORT: ${EMAIL_SMTP_PORT:-587}
+      EMAIL_SMTP_USER: ${EMAIL_SMTP_USER:-}
+      EMAIL_SMTP_PASSWORD: ${EMAIL_SMTP_PASSWORD:-}
+      EMAIL_SMTP_FROM: ${EMAIL_SMTP_FROM:-}
+      EMAIL_ALERT_TO: ${EMAIL_ALERT_TO:-}
+      EMAIL_SMTP_USE_TLS: ${EMAIL_SMTP_USE_TLS:-true}
+      GOVERNANCE_SCORE_ALERT_THRESHOLD: ${GOVERNANCE_SCORE_ALERT_THRESHOLD:-50}
+      # --- OPA / GitOps ---------------------------------------------------- #
+      OPA_POLICY_PATH: ${OPA_POLICY_PATH:-policies/policies.rego}
+      OPA_PATH: ${OPA_PATH:-opa}
+      OPA_SYNC_INTERVAL: ${OPA_SYNC_INTERVAL:-300}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8000/health"]
+      interval: 15s
+      timeout: 5s
+      start_period: 30s
+      retries: 5
+    command: >
+      sh -c "alembic upgrade head &&
+             python -m scripts.seed_policies &&
+             uvicorn src.main:app --host 0.0.0.0 --port 8000"
+
+  dashboard-ui:
+    build:
+      context: ./dashboard-ui
+      dockerfile: Dockerfile
+    container_name: aegis-dashboard-prod
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+    depends_on:
+      - backend
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+volumes:
+  aegis_pgdata:
+    driver: local

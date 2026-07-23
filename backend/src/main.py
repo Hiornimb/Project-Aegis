@@ -472,3 +472,48 @@ def list_scans(mlbom_id: int, db: Session = Depends(get_db)) -> list[ScanResultO
             detail=f"MLBOM id={mlbom_id} not found",
         )
     return [ScanResultOut.model_validate(s) for s in mlbom.scans]
+
+
+# --------------------------------------------------------------------------- #
+# Production: serve the built React dashboard from the same origin.
+# --------------------------------------------------------------------------- #
+# Active only when AEGIS_STATIC_DIR points at a real directory — i.e. the
+# single-container image that embeds the Vite build. The API/WS/docs routes
+# declared above are matched first (Starlette checks routes in registration
+# order), so they keep working; unknown paths fall back to index.html for
+# client-side routing. This lets one Render Web Service expose both the API
+# and the dashboard on a single URL (e.g. https://aegis.onrender.com).
+_STATIC_DIR = os.getenv("AEGIS_STATIC_DIR")
+if _STATIC_DIR and os.path.isdir(_STATIC_DIR):
+    from fastapi.responses import FileResponse
+    from fastapi.staticfiles import StaticFiles
+
+    _INDEX_HTML = os.path.join(_STATIC_DIR, "index.html")
+    _ASSETS_DIR = os.path.join(_STATIC_DIR, "assets")
+    # Paths reserved for the API/WS/docs — never hijack them with the SPA.
+    _RESERVED_TOP_LEVEL = {
+        "api", "webhook", "ws", "health", "metrics",
+        "docs", "redoc", "openapi.json",
+    }
+
+    if os.path.isdir(_ASSETS_DIR):
+        app.mount("/assets", StaticFiles(directory=_ASSETS_DIR), name="dashboard-assets")
+
+    @app.get("/{full_path:path}", include_in_schema=False)
+    def spa_fallback(full_path: str) -> Response:
+        """Serve a real static file when it exists, else index.html (SPA).
+
+        Reserved API/WS/docs paths that reached this catch-all are unknown to
+        the backend, so return a real 404 instead of the SPA shell.
+        """
+        top = full_path.split("/", 1)[0]
+        if top in _RESERVED_TOP_LEVEL:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not Found")
+        candidate = os.path.join(_STATIC_DIR, full_path)  # type: ignore[arg-type]
+        if full_path and os.path.isfile(candidate):
+            return FileResponse(candidate)
+        return FileResponse(_INDEX_HTML)  # type: ignore[arg-type]
+
+    logger.info("Serving dashboard from %s (single-container mode)", _STATIC_DIR)
+else:
+    logger.info("AEGIS_STATIC_DIR not set or missing — API-only mode")

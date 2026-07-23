@@ -1,0 +1,113 @@
+# =============================================================================
+# Render Blueprint — Project Aegis (single Web Service + PostgreSQL)
+# =============================================================================
+# Deploy with one click: connect this GitHub repo on Render, choose
+# "Blueprint", and Render provisions everything below. This uses the
+# root ./Dockerfile (multi-stage) so ONE free Web Service serves both the
+# FastAPI API and the React dashboard on a single URL, e.g.:
+#   https://aegis.onrender.com
+#
+# Render Free Tier notes:
+#   - The web service sleeps after ~15 min of inactivity and cold-starts on the
+#     next request (takes ~30-60s). That is normal for the free plan.
+#   - The free PostgreSQL database expires after 90 days and is then deleted.
+#     For a long-lived demo, re-run the blueprint (or upgrade the DB) before
+#     expiry; data is ephemeral on the free DB plan.
+#   - `sync: false` env vars are entered ONCE in the Render dashboard (or via
+#     the blueprint prompt) and stored as encrypted secrets — they are never
+#     committed to git.
+# =============================================================================
+
+databases:
+  - name: aegis-db
+    databaseName: aegis_governance
+    # Render's free PostgreSQL plan. Remove `plan` (or set to `basic`) to use a
+    # paid, non-expiring database.
+    plan: free
+    # This variable name is what the web service links to below.
+    ipAllowList: []
+
+services:
+  - type: web
+    name: aegis
+    runtime: docker
+    plan: free
+    # Build context = repo root; the multi-stage Dockerfile builds the dashboard
+    # and embeds it into the backend image.
+    dockerfilePath: ./Dockerfile
+    # Render hits this path to decide if the service is up (must return 2xx).
+    healthCheckPath: /health
+    autoDeploy: true
+
+    envVars:
+      # --- Database: linked from the aegis-db service above ---------------- #
+      # Render fills this with the internal connection string, e.g.
+      #   postgresql://aegis:password@dpg-xxxx:5432/aegis_governance
+      # The app + alembic auto-rewrite `postgresql://` -> `postgresql+psycopg://`.
+      - key: DATABASE_URL
+        fromDatabase:
+          name: aegis-db
+          property: connectionString
+
+      # --- Runtime --------------------------------------------------------- #
+      - key: ENVIRONMENT
+        value: production
+      - key: LOG_LEVEL
+        value: info
+      # Single-container mode: FastAPI serves the embedded React build.
+      - key: AEGIS_STATIC_DIR
+        value: /app/static
+      # opena2a CLI is not bundled; scans degrade to a mocked result (score 85)
+      # so the pipeline stays functional. Install it + set the path to enable.
+      - key: OPENA2A_PATH
+        value: /opt/opena2a/opena2a
+      - key: OPENA2A_TIMEOUT
+        value: "120"
+      - key: POLICY_SYNC_INTERVAL
+        value: "60"
+
+      # --- Secrets (entered in the Render dashboard / blueprint prompt) ---- #
+      # High-entropy secret for the tamper-evident audit HMAC hash-chain.
+      # MUST stay constant across restarts (changing it invalidates stored
+      # hmac_hash values). Generate with: openssl rand -hex 32
+      - key: AEGIS_AUDIT_HMAC_SECRET
+        sync: false
+
+      # Admin API key for HITL approve/reject + policy management. Required
+      # only if AEGIS_AUTH_ENABLED=true; set a strong value regardless.
+      - key: AEGIS_ADMIN_API_KEY
+        sync: false
+
+      # Optional: enable API-key auth + rate limiting for a hardened demo.
+      - key: AEGIS_AUTH_ENABLED
+        value: "false"
+      - key: AEGIS_RATE_LIMIT_ENABLED
+        value: "false"
+
+      # --- Alerting (all optional; leave blank to log alerts only) --------- #
+      - key: SLACK_WEBHOOK_URL
+        sync: false
+      - key: EMAIL_SMTP_HOST
+        sync: false
+      - key: EMAIL_SMTP_PORT
+        value: "587"
+      - key: EMAIL_SMTP_USER
+        sync: false
+      - key: EMAIL_SMTP_PASSWORD
+        sync: false
+      - key: EMAIL_SMTP_FROM
+        sync: false
+      - key: EMAIL_ALERT_TO
+        sync: false
+      - key: EMAIL_SMTP_USE_TLS
+        value: "true"
+      - key: GOVERNANCE_SCORE_ALERT_THRESHOLD
+        value: "50"
+
+      # --- OPA / Rego GitOps policy engine --------------------------------- #
+      - key: OPA_POLICY_PATH
+        value: policies/policies.rego
+      - key: OPA_PATH
+        value: opa
+      - key: OPA_SYNC_INTERVAL
+        value: "300"
