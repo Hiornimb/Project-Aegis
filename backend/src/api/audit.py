@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Project Aegis.
+# SPDX-License-Identifier: Apache-2.0
+
 """Audit log endpoints (Week 3: tamper-evident HMAC hash-chain).
 
 Routes:
@@ -10,6 +13,7 @@ every POST, so agents only submit auditable fields and never need the secret.
 ``GET /api/audit/logs?chain_verify=true`` walks the whole chain and reports
 whether it is intact, annotating each row with its per-row verification status.
 """
+
 from __future__ import annotations
 
 import logging
@@ -21,7 +25,7 @@ from sqlalchemy.orm import Session
 from src.alerting import alert_manager
 from src.audit.chain import append_to_chain, verify_chain
 from src.database import get_db
-from src.models import AuditLog, MLBOM, Policy
+from src.models import MLBOM, AuditLog, Policy
 from src.schemas import (
     AuditChainStatus,
     AuditLogIn,
@@ -170,9 +174,7 @@ def get_audit_logs(
     model_name: str | None = Query(None, description="Filter by model name"),
     agent_id: str | None = Query(None, description="Filter by agent id"),
     action: str | None = Query(None, description="Filter by action (block/allow/mask)"),
-    filter: str | None = Query(
-        None, description="'violation' returns only block/mask events"
-    ),
+    filter: str | None = Query(None, description="'violation' returns only block/mask events"),
     chain_verify: bool = Query(False, description="Verify the HMAC hash-chain"),
     db: Session = Depends(get_db),
 ) -> AuditLogsResponse:

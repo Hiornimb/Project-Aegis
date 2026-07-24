@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Project Aegis.
+# SPDX-License-Identifier: Apache-2.0
+
 """WebSocket policy-sync (Week 3).
 
 Exposes ``/ws/policy-sync?agent_id=<id>`` so governed agents receive real-time
@@ -12,6 +15,7 @@ handlers (the policy CRUD routes run in a threadpool) are scheduled onto the
 main event loop via :func:`ConnectionManager.broadcast_sync`, which uses
 ``asyncio.run_coroutine_threadsafe`` against the loop captured at startup.
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -60,13 +64,15 @@ class ConnectionManager:
         )
         await self._send(
             websocket,
-            {"type": "hello", "agent_id": agent_id, "message": "connected to policy-sync"},
+            {
+                "type": "hello",
+                "agent_id": agent_id,
+                "message": "connected to policy-sync",
+            },
         )
 
     def disconnect(self, agent_id: str | None, websocket: WebSocket) -> None:
-        self._connections = [
-            (aid, ws) for (aid, ws) in self._connections if ws is not websocket
-        ]
+        self._connections = [(aid, ws) for (aid, ws) in self._connections if ws is not websocket]
         logger.info(
             "Policy-sync WS disconnected: agent_id=%s (total=%d)",
             agent_id or "?",
@@ -130,7 +136,7 @@ async def policy_sync_endpoint(websocket: WebSocket, agent_id: str | None = None
             # must drain the socket to detect disconnects.
             try:
                 data = await asyncio.wait_for(websocket.receive_text(), timeout=30.0)
-            except asyncio.TimeoutError:
+            except TimeoutError:
                 await manager._send(websocket, {"type": "heartbeat"})
                 continue
             # Echo pings for liveness; ignore everything else.

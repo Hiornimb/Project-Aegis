@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Project Aegis.
+# SPDX-License-Identifier: Apache-2.0
+
 """End-to-end integration tests for Project Aegis (Week 2).
 
 These tests exercise the full HTTP pipeline against an isolated in-memory
@@ -13,6 +16,7 @@ Coverage:
     6. Policy CRUD (create / read / update / delete / conflict).
     7. Migration modules are importable with a valid revision chain.
 """
+
 from __future__ import annotations
 
 import importlib
@@ -20,7 +24,6 @@ import os
 from pathlib import Path
 
 import pytest
-
 
 # --------------------------------------------------------------------------- #
 # Helpers
@@ -126,7 +129,10 @@ class TestScan:
 # --------------------------------------------------------------------------- #
 class TestPolicyEvaluation:
     def test_blocked_model_returns_block(self, client, seeded_policies):
-        resp = client.get("/api/policies/evaluate", params={"model_name": "vLLM", "action": "inference"})
+        resp = client.get(
+            "/api/policies/evaluate",
+            params={"model_name": "vLLM", "action": "inference"},
+        )
         assert resp.status_code == 200
         data = resp.json()
         assert data["action"] == "block"
@@ -270,8 +276,14 @@ class TestPolicyCrud:
         assert client.get(f"/api/policies/{pid}").status_code == 404
 
     def test_duplicate_name_returns_409(self, client):
-        client.post("/api/policies", json={"name": "dup", "action": "allow", "model_names": ["a"]})
-        resp = client.post("/api/policies", json={"name": "dup", "action": "allow", "model_names": ["b"]})
+        client.post(
+            "/api/policies",
+            json={"name": "dup", "action": "allow", "model_names": ["a"]},
+        )
+        resp = client.post(
+            "/api/policies",
+            json={"name": "dup", "action": "allow", "model_names": ["b"]},
+        )
         assert resp.status_code == 409
 
     def test_conflicting_active_policy_returns_409(self, client, seeded_policies):
@@ -370,11 +382,7 @@ class TestMigrations:
         engine = sa.create_engine(url)
         with engine.connect() as conn:
             names = set(
-                conn.execute(
-                    sa.text(
-                        "SELECT name FROM sqlite_master WHERE type='table'"
-                    )
-                ).scalars()
+                conn.execute(sa.text("SELECT name FROM sqlite_master WHERE type='table'")).scalars()
             )
         engine.dispose()
         for expected in ("mlbom", "policy", "scan_result", "audit_log"):

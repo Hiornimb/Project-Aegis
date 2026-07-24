@@ -1,19 +1,16 @@
 {
   "compilerOptions": {
     "target": "ES2020",
-    "module": "commonjs",
+    "module": "node16",
     "lib": ["ES2020"],
     "strict": true,
     "esModuleInterop": true,
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true,
     "resolveJsonModule": true,
-    "moduleResolution": "node",
+    "moduleResolution": "node16",
     "noEmitOnError": false,
-    "types": ["node"],
-    // Allow importing the sibling sdk-wrapper source directly without a build.
-    "baseUrl": ".",
-    "paths": {}
+    "types": ["node"]
   },
   "include": [
     "langchain-agent.ts",

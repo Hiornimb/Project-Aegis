@@ -1,4 +1,8 @@
+# Copyright (c) 2026 Project Aegis.
+# SPDX-License-Identifier: Apache-2.0
+
 """Audit subpackage: tamper-evident hash-chain logic for the audit trail."""
+
 from src.audit.chain import (
     GENESIS_HASH,
     ChainVerification,

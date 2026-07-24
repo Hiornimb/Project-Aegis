@@ -4,6 +4,52 @@
 
 ---
 
+## ⚡ 5-Minute Quickstart
+
+### Option A — Docker Compose (fastest, full stack)
+
+```bash
+cp .env.example .env
+make docker-up          # builds + starts Postgres, backend, dashboard-ui; runs migrations + seeds policies
+```
+
+Then open:
+
+| URL | What |
+|---|---|
+| http://localhost:5173 | React governance dashboard |
+| http://localhost:8000/docs | FastAPI Swagger UI (auto-generated) |
+| http://localhost:8000/metrics | Prometheus metrics |
+
+Tear down with `make docker-down`.
+
+### Option B — Minikube / Kind (Helm, 4 commands)
+
+```bash
+# 1. Start a cluster and build the single-container image (API + dashboard bundled) into it
+minikube start --cpus=4 --memory=4g          # or:  kind create cluster
+eval "$(minikube docker-env)"
+docker build -t aegis:0.4.0 .
+
+# 2. Install the full stack (local image; embedded dashboard; bundled Postgres)
+helm install aegis ./helm/aegis -n aegis-system --create-namespace \
+  --set backend.image.repository=aegis --set backend.image.tag=0.4.0 \
+  --set backend.image.pullPolicy=Never --set dashboard.enabled=false \
+  --set backend.secrets.auditHmacSecret="$(openssl rand -hex 32)"
+
+# 3. Wait for rollout, then open the single origin (UI + /docs + /metrics)
+kubectl -n aegis-system rollout status deploy/aegis-backend
+kubectl -n aegis-system port-forward svc/aegis-backend 8000:8000
+# → http://localhost:8000   (dashboard)   ·   /docs (Swagger)   ·   /metrics
+```
+
+> The single-container image serves the React dashboard **and** the API from one
+> origin (FastAPI `StaticFiles` mount), so there is no CORS and one URL covers
+> everything. See [HELM.md](HELM.md) for the full production chart guide
+> (ingress + TLS, external DB, replicas, OPA GitOps, ServiceMonitor).
+
+---
+
 ## 📐 Architecture
 
 ```
@@ -39,6 +85,8 @@
                                               └──────────────────┘
 ```
 
+> 🖼️ Vector version of this diagram: [`ARCHITECTURE.svg`](ARCHITECTURE.svg)
+
 **Data flow:**
 
 1. `k8s-aibom` discovers AI workloads in the cluster and emits ML-BOM documents.
@@ -69,7 +117,7 @@
 | Kubernetes       | Minikube / Kind, k8s-aibom controller                |
 | SDK Wrapper      | TypeScript 5.x, governance-sdk                       |
 | Demo Agent       | LangChain, governance-sdk, WebSocket policy sync     |
-| Dashboard UI     | React 18, Vite, Tailwind CSS, Recharts               |
+| Dashboard UI     | React 19, Vite 8, Tailwind CSS 4, Recharts 3        |
 | CLI Scanner      | OpenA2A (`opena2a review --json`)                    |
 | Real-time        | FastAPI WebSocket (`/ws/policy-sync`)                |
 | Audit Integrity  | HMAC-SHA256 hash-chain (`AEGIS_AUDIT_HMAC_SECRET`)   |

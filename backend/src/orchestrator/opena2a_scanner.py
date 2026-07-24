@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Project Aegis.
+# SPDX-License-Identifier: Apache-2.0
+
 """OpenA2A scanner integration.
 
 Runs ``opena2a review --json`` against a saved ML-BOM, parses the JSON output,
@@ -16,6 +19,7 @@ The expected shape of ``opena2a review --json`` is:
 Several common aliases (``score`` / ``findings`` / ``violations`` /
 ``fixes``) are tolerated for forward-compatibility.
 """
+
 from __future__ import annotations
 
 import json
@@ -25,7 +29,7 @@ import shutil
 import subprocess
 import tempfile
 from dataclasses import dataclass, field
-from typing import Any, Optional
+from typing import Any
 
 from sqlalchemy.orm import Session
 
@@ -48,7 +52,7 @@ INSTALL_INSTRUCTIONS = (
 class ParsedReview:
     """Structured representation of an ``opena2a review`` result."""
 
-    governance_score: Optional[float]
+    governance_score: float | None
     issues: list[dict[str, Any]] = field(default_factory=list)
     recommendations: list[dict[str, Any]] = field(default_factory=list)
 
@@ -63,7 +67,7 @@ def extract_workload_details(mlbom: MLBOM) -> dict[str, Any]:
     (best-effort — derived from the MLBOM columns and the raw BOM document).
     """
     bom = mlbom.bom_json or {}
-    container_image: Optional[str] = None
+    container_image: str | None = None
 
     # Look for a container component in a CycloneDX-style components list.
     components = bom.get("components")
@@ -138,9 +142,13 @@ def _run_opena2a_review(bom_path: str) -> ParsedReview:
 
     if proc.returncode != 0:
         logger.error(
-            "opena2a review failed rc=%s stderr=%s", proc.returncode, proc.stderr.strip()
+            "opena2a review failed rc=%s stderr=%s",
+            proc.returncode,
+            proc.stderr.strip(),
         )
-        raise RuntimeError(f"opena2a review exited with code {proc.returncode}: {proc.stderr.strip()}")
+        raise RuntimeError(
+            f"opena2a review exited with code {proc.returncode}: {proc.stderr.strip()}"
+        )
 
     try:
         payload = json.loads(proc.stdout)
@@ -165,7 +173,7 @@ def _parse_review_payload(payload: Any) -> ParsedReview:
     if score is None:
         score = payload.get("score")
     try:
-        score_f: Optional[float] = float(score) if score is not None else None
+        score_f: float | None = float(score) if score is not None else None
     except (TypeError, ValueError):
         score_f = None
     # Clamp to the documented 0-100 range.
@@ -240,7 +248,7 @@ def scan_mlbom(db: Session, mlbom: MLBOM) -> tuple[ScanResult, bool, str]:
     """
     mocked = False
     message = ""
-    bom_path: Optional[str] = None
+    bom_path: str | None = None
 
     try:
         if not _opena2a_available():
@@ -249,9 +257,7 @@ def scan_mlbom(db: Session, mlbom: MLBOM) -> tuple[ScanResult, bool, str]:
             parsed = _mock_review(mlbom)
         else:
             details = extract_workload_details(mlbom)
-            logger.info(
-                "opena2a scan workload details for MLBOM id=%s: %s", mlbom.id, details
-            )
+            logger.info("opena2a scan workload details for MLBOM id=%s: %s", mlbom.id, details)
             bom_path = _write_bom_to_tempfile(mlbom.bom_json or {}, details)
             parsed = _run_opena2a_review(bom_path)
     except subprocess.TimeoutExpired:
@@ -269,7 +275,7 @@ def scan_mlbom(db: Session, mlbom: MLBOM) -> tuple[ScanResult, bool, str]:
             ],
         )
     except Exception as exc:
-        logger.exception("opena2a review failed: %s", exc)
+        logger.exception("opena2a review failed")
         mocked = True
         message = f"opena2a review failed: {exc}; mocked result stored."
         parsed = ParsedReview(

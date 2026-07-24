@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Project Aegis.
+# SPDX-License-Identifier: Apache-2.0
+
 """Week 4 integration tests: OPA, HITL, metrics, reports, heuristic detection,
 Helm chart validation.
 
@@ -5,13 +8,13 @@ Runs against the same isolated in-memory SQLite DB as the Week 2/3 suites
 (see ``conftest.py``). OpenA2A is mocked; reportlab is required for the PDF
 test (installed via requirements.txt).
 """
+
 from __future__ import annotations
 
 import re
 from pathlib import Path
 
 import pytest
-
 
 VALID_MLBOM = {
     "cluster_name": "kind-aegis",
@@ -109,11 +112,14 @@ class TestOpa:
 class TestApprovals:
     def test_request_approve_flow(self, client):
         # Create a request.
-        resp = client.post("/api/approvals/request", json={
-            "request_type": "prod_deploy",
-            "resource_id": "MLBOM #1",
-            "reason": "Deploy llama3 to production",
-        })
+        resp = client.post(
+            "/api/approvals/request",
+            json={
+                "request_type": "prod_deploy",
+                "resource_id": "MLBOM #1",
+                "reason": "Deploy llama3 to production",
+            },
+        )
         assert resp.status_code == 201
         req = resp.json()
         assert req["status"] == "pending"
@@ -134,10 +140,13 @@ class TestApprovals:
         assert not any(a["id"] == req["id"] for a in pending)
 
     def test_request_reject_flow(self, client):
-        resp = client.post("/api/approvals/request", json={
-            "request_type": "model_delete",
-            "resource_id": "MLBOM #2",
-        })
+        resp = client.post(
+            "/api/approvals/request",
+            json={
+                "request_type": "model_delete",
+                "resource_id": "MLBOM #2",
+            },
+        )
         req_id = resp.json()["id"]
         reject = client.post(f"/api/approvals/{req_id}/reject", json={"reason": "not allowed"})
         assert reject.status_code == 200
@@ -232,7 +241,9 @@ class TestHeuristicDetection:
         heuristic_issues = []
         for scan in scans:
             for issue in scan.get("issues", []):
-                if issue.get("source") == "heuristic_scanner" or "shadow_ai" in issue.get("code", ""):
+                if issue.get("source") == "heuristic_scanner" or "shadow_ai" in issue.get(
+                    "code", ""
+                ):
                     heuristic_issues.append(issue)
         assert len(heuristic_issues) >= 3  # gpu_spike + oauth + shadow_image
         codes = {i["code"] for i in heuristic_issues}
@@ -254,6 +265,7 @@ class TestHeuristicDetection:
 # --------------------------------------------------------------------------- #
 def _helm_available() -> bool:
     import shutil
+
     return shutil.which("helm") is not None
 
 
@@ -290,6 +302,7 @@ class TestHelmChart:
     )
     def test_helm_lint(self, tmp_path):
         import subprocess
+
         vals = tmp_path / "vals.yaml"
         vals.write_text(
             'backend:\n  secrets:\n    databaseUrl: "postgresql://aegis:pass@pg:5432/db"\n'
@@ -297,7 +310,10 @@ class TestHelmChart:
         )
         result = subprocess.run(
             ["helm", "lint", str(self.CHART_DIR), "-f", str(vals)],
-            capture_output=True, text=True, timeout=60,
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=False,
         )
         assert result.returncode == 0, f"helm lint failed:\n{result.stderr}\n{result.stdout}"
 
@@ -307,6 +323,7 @@ class TestHelmChart:
     )
     def test_helm_template_renders_valid_yaml(self, tmp_path):
         import subprocess
+
         try:
             import yaml
         except ImportError:
@@ -315,14 +332,17 @@ class TestHelmChart:
         vals.write_text(
             'backend:\n  secrets:\n    databaseUrl: "postgresql://aegis:pass@pg:5432/db"\n'
             '    auditHmacSecret: "test"\npostgres:\n  auth:\n    password: "pass"\n'
-            'ingress:\n  enabled: true\n  hosts:\n'
-            '    - host: aegis.test\n      paths:\n'
-            '        - { path: /, service: dashboard, port: 80 }\n'
-            '        - { path: /api, service: backend, port: 8000 }\n'
+            "ingress:\n  enabled: true\n  hosts:\n"
+            "    - host: aegis.test\n      paths:\n"
+            "        - { path: /, service: dashboard, port: 80 }\n"
+            "        - { path: /api, service: backend, port: 8000 }\n"
         )
         result = subprocess.run(
             ["helm", "template", "aegis", str(self.CHART_DIR), "-f", str(vals)],
-            capture_output=True, text=True, timeout=60,
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=False,
         )
         assert result.returncode == 0, f"helm template failed:\n{result.stderr}"
         # Parse every YAML doc and check required kinds are present.
@@ -337,9 +357,9 @@ class TestHelmChart:
 # --------------------------------------------------------------------------- #
 class TestMigrationsWeek4:
     def test_migration_chain_includes_approval_request(self, tmp_path, monkeypatch):
+        import sqlalchemy as sa
         from alembic import command
         from alembic.config import Config
-        import sqlalchemy as sa
 
         db_path = tmp_path / "aegis_mig_w4.db"
         url = f"sqlite:///{db_path.as_posix()}"
@@ -353,7 +373,16 @@ class TestMigrationsWeek4:
             cols = {row[1] for row in conn.execute(sa.text("PRAGMA table_info(approval_request)"))}
         engine.dispose()
         for expected in (
-            "id", "request_type", "resource_id", "reason", "requested_by",
-            "status", "approved_by", "approval_reason", "created_at", "approved_at", "details",
+            "id",
+            "request_type",
+            "resource_id",
+            "reason",
+            "requested_by",
+            "status",
+            "approved_by",
+            "approval_reason",
+            "created_at",
+            "approved_at",
+            "details",
         ):
             assert expected in cols, f"column {expected} missing from approval_request"

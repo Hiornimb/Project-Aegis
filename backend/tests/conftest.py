@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Project Aegis.
+# SPDX-License-Identifier: Apache-2.0
+
 """Shared fixtures for the Project Aegis integration tests.
 
 Each test gets a fresh in-memory SQLite database. The module-level
@@ -9,6 +12,7 @@ OpenA2A is forced into its mocked path so tests never shell out to a real CLI.
 A deterministic ``AEGIS_AUDIT_HMAC_SECRET`` is set so the hash-chain is stable
 across test runs.
 """
+
 from __future__ import annotations
 
 import os
@@ -20,8 +24,8 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 import src.database as db_mod
-from src.database import Base
 from src import models  # noqa: F401 — register models on Base.metadata
+from src.database import Base
 from src.main import app
 from src.models import Policy
 from src.orchestrator import opena2a_scanner
@@ -38,9 +42,7 @@ def session_factory(monkeypatch):
         connect_args={"check_same_thread": False},
         poolclass=StaticPool,
     )
-    factory = sessionmaker(
-        bind=engine, autocommit=False, autoflush=False, expire_on_commit=False
-    )
+    factory = sessionmaker(bind=engine, autocommit=False, autoflush=False, expire_on_commit=False)
     Base.metadata.create_all(engine)
 
     monkeypatch.setattr(db_mod, "SessionLocal", factory)

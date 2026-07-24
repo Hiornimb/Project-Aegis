@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Project Aegis.
+// SPDX-License-Identifier: Apache-2.0
+
 /**
  * Reports — download compliance reports (PDF / HTML) for EU AI Act + NIST AI RMF.
  */

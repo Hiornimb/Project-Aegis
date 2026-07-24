@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Project Aegis.
+# SPDX-License-Identifier: Apache-2.0
+
 """Tamper-evident audit trail via an HMAC-SHA256 hash-chain.
 
 Chain construction (server-side, canonical)
@@ -19,14 +22,16 @@ The secret is held only by the backend (``AEGIS_AUDIT_HMAC_SECRET``); agents
 submit raw audit events and the server computes the chain, which keeps the
 secret off every client and makes the stored trail authoritative.
 """
+
 from __future__ import annotations
 
 import hashlib
 import hmac
 import json
+from collections.abc import Iterable
 from dataclasses import dataclass
-from datetime import datetime, timezone
-from typing import Any, Iterable
+from datetime import UTC, datetime
+from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -86,15 +91,15 @@ def compute_hash(previous_hash: str, entry: dict[str, Any]) -> str:
         decision_reason=entry.get("decision_reason"),
         timestamp=entry["timestamp"],
     )
-    message = f"{previous_hash}|{payload}".encode("utf-8")
+    message = f"{previous_hash}|{payload}".encode()
     return hmac.new(settings.hmac_secret.encode("utf-8"), message, hashlib.sha256).hexdigest()
 
 
 def _timestamp_str(ts: datetime) -> str:
     """ISO-8601 string with timezone awareness (UTC if naive)."""
     if ts.tzinfo is None:
-        ts = ts.replace(tzinfo=timezone.utc)
-    return ts.astimezone(timezone.utc).isoformat()
+        ts = ts.replace(tzinfo=UTC)
+    return ts.astimezone(UTC).isoformat()
 
 
 def _entry_dict_from_row(row: AuditLog) -> dict[str, Any]:
@@ -112,9 +117,7 @@ def _entry_dict_from_row(row: AuditLog) -> dict[str, Any]:
 def get_last_hash(db: Session) -> str:
     """Return the ``hmac_hash`` of the most recent audit row, or the genesis
     hash when the table is empty."""
-    last = db.scalars(
-        select(AuditLog).order_by(AuditLog.id.desc()).limit(1)
-    ).first()
+    last = db.scalars(select(AuditLog).order_by(AuditLog.id.desc()).limit(1)).first()
     if last is None or last.hmac_hash is None:
         return GENESIS_HASH
     return last.hmac_hash
@@ -137,7 +140,7 @@ def append_to_chain(
     # timestamp may be server_default (set on flush); use now() for the hash so
     # the chain is computable before flush. The stored timestamp and the hash
     # input use the same value.
-    record.timestamp = record.timestamp or datetime.now(timezone.utc)
+    record.timestamp = record.timestamp or datetime.now(UTC)
     record.hmac_hash = compute_hash(previous_hash, _entry_dict_from_row(record))
     return record
 
@@ -161,9 +164,7 @@ def verify_chain(db: Session) -> ChainVerification:
     ``previous_hash`` equals the prior row's ``hmac_hash``. Returns the first
     broken id (if any).
     """
-    rows: Iterable[AuditLog] = list(
-        db.scalars(select(AuditLog).order_by(AuditLog.id.asc())).all()
-    )
+    rows: Iterable[AuditLog] = list(db.scalars(select(AuditLog).order_by(AuditLog.id.asc())).all())
     expected_prev = GENESIS_HASH
     total = 0
     first_id: int | None = None
@@ -178,13 +179,21 @@ def verify_chain(db: Session) -> ChainVerification:
         # 1) Linkage: this row's previous_hash must equal the prior row's hash.
         if row.previous_hash != expected_prev:
             return ChainVerification(
-                valid=False, total=total, broken_at=row.id, first_id=first_id, last_id=last_id
+                valid=False,
+                total=total,
+                broken_at=row.id,
+                first_id=first_id,
+                last_id=last_id,
             )
         # 2) Content: recompute this row's hash from its stored fields.
         recomputed = compute_hash(expected_prev, _entry_dict_from_row(row))
         if not hmac.compare_digest(recomputed, row.hmac_hash or ""):
             return ChainVerification(
-                valid=False, total=total, broken_at=row.id, first_id=first_id, last_id=last_id
+                valid=False,
+                total=total,
+                broken_at=row.id,
+                first_id=first_id,
+                last_id=last_id,
             )
         expected_prev = row.hmac_hash or ""
 

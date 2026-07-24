@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Project Aegis.
+# SPDX-License-Identifier: Apache-2.0
+
 """Prometheus metrics for Project Aegis (Week 4).
 
 Exposes a single :data:`metrics` registry with gauges/counters/histograms that
@@ -7,11 +10,12 @@ the rest of the codebase updates. The ``GET /metrics`` endpoint (wired in
 All metric names are prefixed with ``aegis_`` so they are unambiguous in a
 shared Prometheus scrape.
 """
+
 from __future__ import annotations
 
 import time
+from collections.abc import Iterator
 from contextlib import contextmanager
-from typing import Iterator
 
 from prometheus_client import (
     CollectorRegistry,

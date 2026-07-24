@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Project Aegis.
+# SPDX-License-Identifier: Apache-2.0
+
 """Week 3 integration tests: tamper-evident audit, WS policy sync, dashboard
 enhancements, and the alerting system.
 
@@ -6,12 +9,12 @@ Runs against the same isolated in-memory SQLite DB as the Week 2 suite
 so alert dispatch is exercised via the manager's "no channels" path plus a
 monkeypatched sender.
 """
+
 from __future__ import annotations
 
 import importlib
 import threading
 from pathlib import Path
-
 
 VALID_MLBOM = {
     "cluster_name": "kind-aegis",
@@ -359,9 +362,9 @@ class TestMigrationsWeek3:
         assert len(chain) >= 3  # 0001 + 0002 + 0003 (+ later weeks)
 
     def test_alembic_upgrade_includes_audit_hmac_columns(self, tmp_path, monkeypatch):
+        import sqlalchemy as sa
         from alembic import command
         from alembic.config import Config
-        import sqlalchemy as sa
 
         db_path = tmp_path / "aegis_mig_w3.db"
         url = f"sqlite:///{db_path.as_posix()}"
@@ -372,9 +375,7 @@ class TestMigrationsWeek3:
 
         engine = sa.create_engine(url)
         with engine.connect() as conn:
-            cols = set(
-                conn.execute(sa.text("PRAGMA table_info(audit_log)")).fetchall()
-            )
+            cols = set(conn.execute(sa.text("PRAGMA table_info(audit_log)")).fetchall())
         engine.dispose()
         col_names = {row[1] for row in cols}
         for expected in (

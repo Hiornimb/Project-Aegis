@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Project Aegis.
+# SPDX-License-Identifier: Apache-2.0
+
 """Dashboard endpoints.
 
 Routes:
@@ -10,10 +13,11 @@ Aggregations are computed in Python (rather than PostgreSQL-specific JSON
 functions) so the same code path works against SQLite in tests and PostgreSQL
 in production.
 """
+
 from __future__ import annotations
 
 from collections import Counter, defaultdict
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from fastapi import APIRouter, Depends, Query
@@ -21,7 +25,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from src.database import get_db
-from src.models import AuditLog, MLBOM, Policy, ScanResult
+from src.models import MLBOM, AuditLog, Policy, ScanResult
 from src.policy_engine.evaluator import evaluate_mlbom
 from src.policy_engine.policy_service import VIOLATION_SEVERITIES
 from src.schemas import (
@@ -62,8 +66,8 @@ def _is_violation(issue: Any) -> bool:
 
 def _to_utc(ts: datetime) -> datetime:
     if ts.tzinfo is None:
-        return ts.replace(tzinfo=timezone.utc)
-    return ts.astimezone(timezone.utc)
+        return ts.replace(tzinfo=UTC)
+    return ts.astimezone(UTC)
 
 
 def _latest_scans_by_mlbom(scans: list[ScanResult]) -> dict[int, ScanResult]:
@@ -104,11 +108,9 @@ def get_dashboard(db: Session = Depends(get_db)) -> DashboardSummary:
 
     # Compliance score = mean of latest-per-workload governance scores.
     scores = [
-        s.governance_score
-        for s in latest_scan_by_mlbom.values()
-        if s.governance_score is not None
+        s.governance_score for s in latest_scan_by_mlbom.values() if s.governance_score is not None
     ]
-    compliance_score = int(round(sum(scores) / len(scores))) if scores else 0
+    compliance_score = round(sum(scores) / len(scores)) if scores else 0
 
     # Single pass over scans x issues for violations count + top issue types.
     policy_violations = 0
@@ -182,7 +184,7 @@ def get_dashboard(db: Session = Depends(get_db)) -> DashboardSummary:
 
 def _compute_score_trend(scans: list[ScanResult], days: int) -> list[ScoreTrendPoint]:
     """Daily mean governance score (latest-per-workload within each day)."""
-    today = datetime.now(timezone.utc).date()
+    today = datetime.now(UTC).date()
     start = today - timedelta(days=days - 1)
     # For each day, take the latest scan per workload, then average their scores.
     by_day: dict[str, dict[int, float]] = defaultdict(dict)
@@ -230,7 +232,7 @@ def get_timeline(
     db: Session = Depends(get_db),
 ) -> DashboardTimeline:
     """Scan history over the last ``days`` days (one point per day)."""
-    today = datetime.now(timezone.utc).date()
+    today = datetime.now(UTC).date()
     start = today - timedelta(days=days - 1)
 
     scans: list[ScanResult] = list(
@@ -284,9 +286,7 @@ def get_workloads(
       * ``pending``   — has no scan yet (not yet governed).
       * ``all``       — every workload (default).
     """
-    mlboms: list[MLBOM] = list(
-        db.scalars(select(MLBOM).order_by(MLBOM.created_at.desc())).all()
-    )
+    mlboms: list[MLBOM] = list(db.scalars(select(MLBOM).order_by(MLBOM.created_at.desc())).all())
     scans: list[ScanResult] = list(db.scalars(select(ScanResult)).all())
     latest_scan_by_mlbom = _latest_scans_by_mlbom(scans)
 
@@ -294,9 +294,7 @@ def get_workloads(
     # that workload's model). Preload once to avoid an N+1.
     audit_violation_counts: dict[int, int] = defaultdict(int)
     audit_rows: list[AuditLog] = list(
-        db.scalars(
-            select(AuditLog).where(AuditLog.action.in_(["block", "mask"]))
-        ).all()
+        db.scalars(select(AuditLog).where(AuditLog.action.in_(["block", "mask"]))).all()
     )
     mlbom_id_by_model: dict[str, list[int]] = defaultdict(list)
     for m in mlboms:
@@ -342,6 +340,4 @@ def get_workloads(
 
     total = len(all_rows)
     paged = all_rows[offset : offset + limit]
-    return DashboardWorkloadsResponse(
-        workloads=paged, total=total, limit=limit, offset=offset
-    )
+    return DashboardWorkloadsResponse(workloads=paged, total=total, limit=limit, offset=offset)

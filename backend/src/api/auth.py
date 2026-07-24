@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Project Aegis.
+# SPDX-License-Identifier: Apache-2.0
+
 """Simple API-key authentication + RBAC for Project Aegis (Week 4).
 
 Implements a minimal, header-based scheme suitable for the HITL approval
@@ -13,6 +16,7 @@ workflow and admin-gated endpoints. The scheme is intentionally simple:
 This is a placeholder for a real identity provider (OIDC/SAML); the dependency
 contract (``current_principal``) is stable so the swap is localized here.
 """
+
 from __future__ import annotations
 
 import logging

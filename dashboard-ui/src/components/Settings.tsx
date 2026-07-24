@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Project Aegis.
+// SPDX-License-Identifier: Apache-2.0
+
 /**
  * Settings — OPA/Rego policy sync status + manual re-sync + ad-hoc evaluation.
  */

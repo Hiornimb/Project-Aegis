@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Project Aegis.
+# SPDX-License-Identifier: Apache-2.0
+
 """Compliance report export (Week 4): PDF + HTML.
 
 Routes:
@@ -13,11 +16,12 @@ PDF generation uses ``reportlab`` (installed via requirements.txt). When
 reportlab is unavailable the endpoint falls back to HTML so the feature never
 hard-fails. The HTML report is self-contained (no external assets).
 """
+
 from __future__ import annotations
 
-import logging
 import io
-from datetime import datetime, timezone
+import logging
+from datetime import UTC, datetime
 from typing import Any
 
 from fastapi import APIRouter, Depends, Query, Response
@@ -25,7 +29,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from src.database import get_db
-from src.models import AuditLog, MLBOM, ScanResult
+from src.models import MLBOM, AuditLog, ScanResult
 from src.schemas import ReportFormat
 
 logger = logging.getLogger(__name__)
@@ -58,10 +62,10 @@ def _gather_report_data(db: Session) -> dict[str, Any]:
     scores = [
         s.governance_score for s in latest_by_mlbom.values() if s.governance_score is not None
     ]
-    compliance_score = int(round(sum(scores) / len(scores))) if scores else 0
+    compliance_score = round(sum(scores) / len(scores)) if scores else 0
 
     return {
-        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "generated_at": datetime.now(UTC).isoformat(),
         "total_workloads": len(mlboms),
         "governed_workloads": len(latest_by_mlbom),
         "compliance_score": compliance_score,
@@ -139,20 +143,42 @@ def _nist_ai_rmf_map(data: dict[str, Any]) -> list[dict[str, str]]:
     score = data["compliance_score"]
     total = data["total_workloads"]
     return [
-        {"function": "GOVERN", "category": "Governance policies defined",
-         "status": "pass", "detail": "Policy CRUD + conflict validation + OPA Rego (GitOps)."},
-        {"function": "MAP", "category": "Context identified",
-         "status": "pass" if total > 0 else "fail",
-         "detail": f"{total} AI workloads discovered via ML-BOM ingestion."},
-        {"function": "MEASURE", "category": "Performance assessed",
-         "status": "pass" if score >= 50 else "partial",
-         "detail": f"OpenA2A governance score: {score}/100."},
-        {"function": "MEASURE", "category": "Monitoring implemented",
-         "status": "pass", "detail": "Prometheus metrics + Grafana dashboard (Week 4)."},
-        {"function": "MANAGE", "category": "Risks prioritized + acted on",
-         "status": "pass", "detail": "Policy enforcement (block/mask) + alerts + HITL."},
-        {"function": "MANAGE", "category": "Third-party / supply-chain risk",
-         "status": "pass", "detail": "ML-BOM (CycloneDX) component inventory + shadow-AI detection."},
+        {
+            "function": "GOVERN",
+            "category": "Governance policies defined",
+            "status": "pass",
+            "detail": "Policy CRUD + conflict validation + OPA Rego (GitOps).",
+        },
+        {
+            "function": "MAP",
+            "category": "Context identified",
+            "status": "pass" if total > 0 else "fail",
+            "detail": f"{total} AI workloads discovered via ML-BOM ingestion.",
+        },
+        {
+            "function": "MEASURE",
+            "category": "Performance assessed",
+            "status": "pass" if score >= 50 else "partial",
+            "detail": f"OpenA2A governance score: {score}/100.",
+        },
+        {
+            "function": "MEASURE",
+            "category": "Monitoring implemented",
+            "status": "pass",
+            "detail": "Prometheus metrics + Grafana dashboard (Week 4).",
+        },
+        {
+            "function": "MANAGE",
+            "category": "Risks prioritized + acted on",
+            "status": "pass",
+            "detail": "Policy enforcement (block/mask) + alerts + HITL.",
+        },
+        {
+            "function": "MANAGE",
+            "category": "Third-party / supply-chain risk",
+            "status": "pass",
+            "detail": "ML-BOM (CycloneDX) component inventory + shadow-AI detection.",
+        },
     ]
 
 
@@ -167,15 +193,21 @@ def _status_badge(status_val: str) -> str:
 def _render_html(data: dict[str, Any]) -> str:
     eu = _eu_ai_act_checklist(data)
     nist = _nist_ai_rmf_map(data)
-    gen = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
-    rows_wl = "".join(
-        f"<tr><td>{w['name']}</td><td>{w['cluster']}</td><td>{w['model'] or '—'}</td><td>{w['framework'] or '—'}</td></tr>"
-        for w in data["workloads"][:50]
-    ) or "<tr><td colspan=4>No workloads discovered.</td></tr>"
-    rows_v = "".join(
-        f"<tr><td>{v['timestamp'][:19]}</td><td>{v['action']}</td><td>{v['model'] or '—'}</td><td>{v['tool'] or '—'}</td><td>{v['reason'] or ''}</td></tr>"
-        for v in data["recent_violations"][:20]
-    ) or "<tr><td colspan=5>No recent violations.</td></tr>"
+    gen = datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC")
+    rows_wl = (
+        "".join(
+            f"<tr><td>{w['name']}</td><td>{w['cluster']}</td><td>{w['model'] or '—'}</td><td>{w['framework'] or '—'}</td></tr>"
+            for w in data["workloads"][:50]
+        )
+        or "<tr><td colspan=4>No workloads discovered.</td></tr>"
+    )
+    rows_v = (
+        "".join(
+            f"<tr><td>{v['timestamp'][:19]}</td><td>{v['action']}</td><td>{v['model'] or '—'}</td><td>{v['tool'] or '—'}</td><td>{v['reason'] or ''}</td></tr>"
+            for v in data["recent_violations"][:20]
+        )
+        or "<tr><td colspan=5>No recent violations.</td></tr>"
+    )
     eu_rows = "".join(
         f"<tr><td>{e['article']}</td><td>{_status_badge(e['status'])}</td><td>{e['detail']}</td></tr>"
         for e in eu
@@ -201,15 +233,15 @@ def _render_html(data: dict[str, Any]) -> str:
 <h1>Project Aegis — Compliance Report</h1>
 <p class="meta">Generated {gen} · Frameworks: EU AI Act + NIST AI RMF</p>
 <div class="kpi">
-  <div><b>{data['total_workloads']}</b> Workloads</div>
-  <div><b>{data['governed_workloads']}</b> Governed</div>
-  <div><b>{data['compliance_score']}</b> Compliance Score</div>
-  <div><b>{data['violation_count']}</b> Violations</div>
+  <div><b>{data["total_workloads"]}</b> Workloads</div>
+  <div><b>{data["governed_workloads"]}</b> Governed</div>
+  <div><b>{data["compliance_score"]}</b> Compliance Score</div>
+  <div><b>{data["violation_count"]}</b> Violations</div>
 </div>
 <h2>Executive Summary</h2>
-<p>This report summarizes the governance posture of {data['total_workloads']} discovered AI workload(s),
-of which {data['governed_workloads']} are under active governance scanning. The aggregate compliance
-score is {data['compliance_score']}/100 with {data['violation_count']} recent policy violation(s).</p>
+<p>This report summarizes the governance posture of {data["total_workloads"]} discovered AI workload(s),
+of which {data["governed_workloads"]} are under active governance scanning. The aggregate compliance
+score is {data["compliance_score"]}/100 with {data["violation_count"]} recent policy violation(s).</p>
 <h2>EU AI Act Compliance Checklist</h2>
 <table><tr><th>Article</th><th>Status</th><th>Detail</th></tr>{eu_rows}</table>
 <h2>NIST AI RMF Map</h2>
@@ -231,7 +263,9 @@ def _render_pdf(data: dict[str, Any]) -> bytes:
     """
     from reportlab.lib import colors  # type: ignore[import-not-found]
     from reportlab.lib.pagesizes import A4  # type: ignore[import-not-found]
-    from reportlab.lib.styles import getSampleStyleSheet  # type: ignore[import-not-found]
+    from reportlab.lib.styles import (
+        getSampleStyleSheet,  # type: ignore[import-not-found]
+    )
     from reportlab.platypus import (  # type: ignore[import-not-found]
         Paragraph,
         SimpleDocTemplate,
@@ -246,43 +280,56 @@ def _render_pdf(data: dict[str, Any]) -> bytes:
     story: list[Any] = []
 
     story.append(Paragraph("Project Aegis — Compliance Report", styles["Title"]))
-    story.append(Paragraph(
-        f"Generated {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')} · "
-        "Frameworks: EU AI Act + NIST AI RMF",
-        styles["Normal"],
-    ))
+    story.append(
+        Paragraph(
+            f"Generated {datetime.now(UTC).strftime('%Y-%m-%d %H:%M UTC')} · "
+            "Frameworks: EU AI Act + NIST AI RMF",
+            styles["Normal"],
+        )
+    )
     story.append(Spacer(1, 12))
 
     # KPIs
     kpi = Table(
-        [[
-            Paragraph(f"<b>{data['total_workloads']}</b><br/>Workloads", styles["Normal"]),
-            Paragraph(f"<b>{data['governed_workloads']}</b><br/>Governed", styles["Normal"]),
-            Paragraph(f"<b>{data['compliance_score']}</b><br/>Score", styles["Normal"]),
-            Paragraph(f"<b>{data['violation_count']}</b><br/>Violations", styles["Normal"]),
-        ]],
+        [
+            [
+                Paragraph(f"<b>{data['total_workloads']}</b><br/>Workloads", styles["Normal"]),
+                Paragraph(
+                    f"<b>{data['governed_workloads']}</b><br/>Governed",
+                    styles["Normal"],
+                ),
+                Paragraph(f"<b>{data['compliance_score']}</b><br/>Score", styles["Normal"]),
+                Paragraph(f"<b>{data['violation_count']}</b><br/>Violations", styles["Normal"]),
+            ]
+        ],
         colWidths=[120, 120, 120, 120],
     )
-    kpi.setStyle(TableStyle([
-        ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#f1f5f9")),
-        ("BOX", (0, 0), (-1, -1), 0.5, colors.HexColor("#e2e8f0")),
-        ("INNERGRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#e2e8f0")),
-        ("ALIGN", (0, 0), (-1, -1), "CENTER"),
-        ("TOPPADDING", (0, 0), (-1, -1), 8),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 8),
-    ]))
+    kpi.setStyle(
+        TableStyle(
+            [
+                ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#f1f5f9")),
+                ("BOX", (0, 0), (-1, -1), 0.5, colors.HexColor("#e2e8f0")),
+                ("INNERGRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#e2e8f0")),
+                ("ALIGN", (0, 0), (-1, -1), "CENTER"),
+                ("TOPPADDING", (0, 0), (-1, -1), 8),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 8),
+            ]
+        )
+    )
     story.append(kpi)
     story.append(Spacer(1, 16))
 
     # Executive summary
     story.append(Paragraph("Executive Summary", styles["Heading2"]))
-    story.append(Paragraph(
-        f"This report summarizes the governance posture of {data['total_workloads']} discovered "
-        f"AI workload(s), of which {data['governed_workloads']} are under active governance scanning. "
-        f"The aggregate compliance score is {data['compliance_score']}/100 with "
-        f"{data['violation_count']} recent policy violation(s).",
-        styles["Normal"],
-    ))
+    story.append(
+        Paragraph(
+            f"This report summarizes the governance posture of {data['total_workloads']} discovered "
+            f"AI workload(s), of which {data['governed_workloads']} are under active governance scanning. "
+            f"The aggregate compliance score is {data['compliance_score']}/100 with "
+            f"{data['violation_count']} recent policy violation(s).",
+            styles["Normal"],
+        )
+    )
     story.append(Spacer(1, 12))
 
     # EU AI Act checklist
@@ -292,15 +339,24 @@ def _render_pdf(data: dict[str, Any]) -> bytes:
         [["Article", "Status", "Detail"]] + [[e["article"], e["status"], e["detail"]] for e in eu],
         colWidths=[180, 60, 260],
     )
-    eu_table.setStyle(TableStyle([
-        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#1e3a8a")),
-        ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
-        ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
-        ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#cbd5e1")),
-        ("FONTSIZE", (0, 0), (-1, -1), 9),
-        ("VALIGN", (0, 0), (-1, -1), "TOP"),
-        ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#f8fafc")]),
-    ]))
+    eu_table.setStyle(
+        TableStyle(
+            [
+                ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#1e3a8a")),
+                ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+                ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+                ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#cbd5e1")),
+                ("FONTSIZE", (0, 0), (-1, -1), 9),
+                ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                (
+                    "ROWBACKGROUNDS",
+                    (0, 1),
+                    (-1, -1),
+                    [colors.white, colors.HexColor("#f8fafc")],
+                ),
+            ]
+        )
+    )
     story.append(eu_table)
     story.append(Spacer(1, 16))
 
@@ -312,15 +368,24 @@ def _render_pdf(data: dict[str, Any]) -> bytes:
         + [[n["function"], n["category"], n["status"], n["detail"]] for n in nist],
         colWidths=[70, 150, 60, 220],
     )
-    nist_table.setStyle(TableStyle([
-        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#1e3a8a")),
-        ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
-        ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
-        ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#cbd5e1")),
-        ("FONTSIZE", (0, 0), (-1, -1), 9),
-        ("VALIGN", (0, 0), (-1, -1), "TOP"),
-        ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#f8fafc")]),
-    ]))
+    nist_table.setStyle(
+        TableStyle(
+            [
+                ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#1e3a8a")),
+                ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+                ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+                ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#cbd5e1")),
+                ("FONTSIZE", (0, 0), (-1, -1), 9),
+                ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                (
+                    "ROWBACKGROUNDS",
+                    (0, 1),
+                    (-1, -1),
+                    [colors.white, colors.HexColor("#f8fafc")],
+                ),
+            ]
+        )
+    )
     story.append(nist_table)
 
     doc.build(story)

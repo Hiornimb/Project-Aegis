@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Project Aegis.
+# SPDX-License-Identifier: Apache-2.0
+
 """FastAPI application entrypoint for Project Aegis.
 
 Wires together the ML-BOM webhook, policy management, dashboard, audit log,
@@ -5,6 +8,7 @@ OpenA2A scanner endpoints, the WebSocket policy-sync stream (Week 3), and the
 Week 4 additions: Prometheus metrics, HITL approvals, OPA/Rego evaluation,
 compliance reports, advanced Shadow-AI detection, and rate limiting.
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -76,10 +80,14 @@ async def lifespan(app: FastAPI):
     # Week 4: load OPA/Rego policies from Git on startup.
     try:
         opa_status = opa_evaluator.load_policies()
-        metrics.opa_policy_version.set(int(opa_status.policy_version, 16) % (2**31) if opa_status.policy_version else 0)
+        metrics.opa_policy_version.set(
+            int(opa_status.policy_version, 16) % (2**31) if opa_status.policy_version else 0
+        )
         logger.info(
             "OPA policy loaded: backend=%s version=%s rules=%d",
-            opa_status.backend, opa_status.policy_version, opa_status.rules_loaded,
+            opa_status.backend,
+            opa_status.policy_version,
+            opa_status.rules_loaded,
         )
     except Exception:  # pragma: no cover - defensive; never block startup
         logger.exception("OPA policy load failed at startup (continuing with fallback)")
@@ -170,24 +178,30 @@ def prometheus_metrics() -> Response:
     """
     # Best-effort gauge refresh; never let a DB error break /metrics.
     try:
-        from src.database import SessionLocal
-        from src.models import AuditLog, MLBOM, ScanResult
         from sqlalchemy import func, select
+
+        from src.database import SessionLocal
+        from src.models import MLBOM, AuditLog, ScanResult
 
         db = SessionLocal()
         try:
             total = db.scalar(select(func.count(MLBOM.id))) or 0
-            scans = list(db.scalars(select(ScanResult).order_by(ScanResult.scanned_at.desc())).all())
+            scans = list(
+                db.scalars(select(ScanResult).order_by(ScanResult.scanned_at.desc())).all()
+            )
             latest = {}
             for s in scans:
                 if s.mlbom_id not in latest:
                     latest[s.mlbom_id] = s
             governed = len(latest)
             scores = [s.governance_score for s in latest.values() if s.governance_score is not None]
-            score = int(round(sum(scores) / len(scores))) if scores else 0
-            violations = db.scalar(
-                select(func.count(AuditLog.id)).where(AuditLog.action.in_(["block", "mask"]))
-            ) or 0
+            score = round(sum(scores) / len(scores)) if scores else 0
+            violations = (
+                db.scalar(
+                    select(func.count(AuditLog.id)).where(AuditLog.action.in_(["block", "mask"]))
+                )
+                or 0
+            )
             metrics.update_dashboard_state(
                 total=total, governed=governed, score=score, violations=violations
             )
@@ -230,12 +244,15 @@ def _background_scan_mlbom(mlbom_id: int) -> None:
             logger.warning("Background scan: MLBOM id=%s not found", mlbom_id)
             return
         t0 = time.monotonic()
-        scan, mocked, message = scan_mlbom_by_id(db, mlbom_id)
+        scan, mocked, _message = scan_mlbom_by_id(db, mlbom_id)
         elapsed = time.monotonic() - t0
         metrics.record_scan(mocked=mocked, duration_s=elapsed)
         logger.info(
             "Background scan complete for MLBOM id=%s scan_id=%s mocked=%s (%.2fs)",
-            mlbom_id, scan.id, mocked, elapsed,
+            mlbom_id,
+            scan.id,
+            mocked,
+            elapsed,
         )
         # Low-score alert (only for real scores, not mocked None scores).
         if scan.governance_score is not None and not mocked:
@@ -310,7 +327,8 @@ def _run_heuristic_scan(mlbom_id: int) -> None:
         db.refresh(scan)
         logger.warning(
             "Heuristic Shadow-AI scan found %d critical finding(s) for MLBOM id=%s",
-            len(findings), mlbom_id,
+            len(findings),
+            mlbom_id,
         )
         # Per-signal metrics + alerts.
         for f in findings:
@@ -380,24 +398,25 @@ async def webhook_mlbom(
         record = ingest_mlbom(db, payload)
     except InvalidMLBOMError as exc:
         logger.warning("Webhook ML-BOM schema rejected: %s", exc)
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)
-        ) from exc
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     except Exception as exc:
         db.rollback()
-        logger.exception("ML-BOM ingestion failed: %s", exc)
+        logger.exception("ML-BOM ingestion failed")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Failed to ingest ML-BOM.",
         ) from exc
 
     background_tasks.add_task(_background_scan_mlbom, record.id)
-    background_tasks.add_task(_maybe_alert_shadow_ai, MLBOM(
-        id=record.id,
-        workload_name=record.workload_name,
-        model_name=record.model_name,
-        cluster_name=record.cluster_name,
-    ))
+    background_tasks.add_task(
+        _maybe_alert_shadow_ai,
+        MLBOM(
+            id=record.id,
+            workload_name=record.workload_name,
+            model_name=record.model_name,
+            cluster_name=record.cluster_name,
+        ),
+    )
     background_tasks.add_task(_run_heuristic_scan, record.id)
 
     return MLBOMOut.model_validate(record)
@@ -422,12 +441,10 @@ def trigger_scan(mlbom_id: int, db: Session = Depends(get_db)) -> ScanTriggerRes
         scan, mocked, message = scan_mlbom_by_id(db, mlbom_id)
         metrics.record_scan(mocked=mocked, duration_s=time.monotonic() - t0)
     except LookupError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)
-        ) from exc
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     except Exception as exc:
         db.rollback()
-        logger.exception("Scan trigger failed for MLBOM id=%s: %s", mlbom_id, exc)
+        logger.exception("Scan trigger failed for MLBOM id=%s", mlbom_id)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Scan failed: {exc}",
@@ -453,12 +470,7 @@ def list_mlbom(
     db: Session = Depends(get_db),
 ) -> list[MLBOMOut]:
     """List recently ingested ML-BOM documents."""
-    rows = (
-        db.query(MLBOM)
-        .order_by(MLBOM.created_at.desc())
-        .limit(max(1, min(limit, 1000)))
-        .all()
-    )
+    rows = db.query(MLBOM).order_by(MLBOM.created_at.desc()).limit(max(1, min(limit, 1000))).all()
     return [MLBOMOut.model_validate(r) for r in rows]
 
 
@@ -492,8 +504,14 @@ if _STATIC_DIR and os.path.isdir(_STATIC_DIR):
     _ASSETS_DIR = os.path.join(_STATIC_DIR, "assets")
     # Paths reserved for the API/WS/docs — never hijack them with the SPA.
     _RESERVED_TOP_LEVEL = {
-        "api", "webhook", "ws", "health", "metrics",
-        "docs", "redoc", "openapi.json",
+        "api",
+        "webhook",
+        "ws",
+        "health",
+        "metrics",
+        "docs",
+        "redoc",
+        "openapi.json",
     }
 
     if os.path.isdir(_ASSETS_DIR):

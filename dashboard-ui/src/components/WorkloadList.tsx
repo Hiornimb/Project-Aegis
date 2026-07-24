@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Project Aegis.
+// SPDX-License-Identifier: Apache-2.0
+
 /**
  * WorkloadList — table of discovered AI workloads (from k8s-aibom ML-BOMs)
  * with governance status (governed / pending / violation).

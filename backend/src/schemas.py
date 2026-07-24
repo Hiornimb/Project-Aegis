@@ -1,12 +1,16 @@
+# Copyright (c) 2026 Project Aegis.
+# SPDX-License-Identifier: Apache-2.0
+
 """Pydantic schemas used by the API layer.
 
 Kept separate from ORM models so the API contract is decoupled from the
 database schema.
 """
+
 from __future__ import annotations
 
-from datetime import datetime, timezone
-from typing import Any, List, Literal, Optional
+from datetime import UTC, datetime
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -19,10 +23,11 @@ class MLBOMIn(BaseModel):
 
     cluster_name: str = Field(..., description="Source cluster name")
     workload_name: str = Field(..., description="workload, e.g. 'default/llama-server'")
-    model_name: Optional[str] = Field(None, description="Model identifier")
-    framework: Optional[str] = Field(None, description="Inference framework (vllm, torch, ...)")
+    model_name: str | None = Field(None, description="Model identifier")
+    framework: str | None = Field(None, description="Inference framework (vllm, torch, ...)")
     bom: dict[str, Any] = Field(
-        default_factory=dict, description="Raw ML-BOM document (SPDX/CycloneDX-like JSON)"
+        default_factory=dict,
+        description="Raw ML-BOM document (SPDX/CycloneDX-like JSON)",
     )
 
 
@@ -32,8 +37,8 @@ class MLBOMOut(BaseModel):
     id: int
     cluster_name: str
     workload_name: str
-    model_name: Optional[str]
-    framework: Optional[str]
+    model_name: str | None
+    framework: str | None
     bom_json: dict[str, Any]
     created_at: datetime
 
@@ -46,20 +51,20 @@ PolicyAction = Literal["block", "allow", "mask"]
 
 class PolicyIn(BaseModel):
     name: str = Field(..., min_length=1, max_length=255)
-    description: Optional[str] = Field(None, max_length=2048)
+    description: str | None = Field(None, max_length=2048)
     action: PolicyAction = "block"
-    model_names: List[str] = Field(default_factory=list)
+    model_names: list[str] = Field(default_factory=list)
     is_active: bool = True
 
 
 class PolicyUpdate(BaseModel):
     """All-optional payload for PATCH/PUT updates."""
 
-    name: Optional[str] = Field(None, min_length=1, max_length=255)
-    description: Optional[str] = Field(None, max_length=2048)
-    action: Optional[PolicyAction] = None
-    model_names: Optional[List[str]] = None
-    is_active: Optional[bool] = None
+    name: str | None = Field(None, min_length=1, max_length=255)
+    description: str | None = Field(None, max_length=2048)
+    action: PolicyAction | None = None
+    model_names: list[str] | None = None
+    is_active: bool | None = None
 
 
 class PolicyOut(BaseModel):
@@ -67,9 +72,9 @@ class PolicyOut(BaseModel):
 
     id: int
     name: str
-    description: Optional[str]
+    description: str | None
     action: PolicyAction
-    model_names: List[str]
+    model_names: list[str]
     is_active: bool
     created_at: datetime
 
@@ -77,11 +82,11 @@ class PolicyOut(BaseModel):
 class PolicyEvaluateResponse(BaseModel):
     """Effective policy decision for a (model_name, action_type) pair."""
 
-    model_name: Optional[str]
-    action_type: Optional[str] = None
+    model_name: str | None
+    action_type: str | None = None
     action: PolicyAction
-    policy_id: Optional[int] = None
-    policy_name: Optional[str] = None
+    policy_id: int | None = None
+    policy_name: str | None = None
     reason: str
 
 
@@ -93,9 +98,9 @@ class ScanResultOut(BaseModel):
 
     id: int
     mlbom_id: int
-    governance_score: Optional[float]
-    issues: List[Any]
-    recommendations: List[Any] = Field(default_factory=list)
+    governance_score: float | None
+    issues: list[Any]
+    recommendations: list[Any] = Field(default_factory=list)
     mocked: bool = False
     scanned_at: datetime
 
@@ -103,14 +108,16 @@ class ScanResultOut(BaseModel):
 class ScanTriggerResponse(BaseModel):
     mlbom_id: int
     scan_id: int
-    governance_score: Optional[float]
-    issues: List[Any]
-    recommendations: List[Any] = Field(default_factory=list)
+    governance_score: float | None
+    issues: list[Any]
+    recommendations: list[Any] = Field(default_factory=list)
     mocked: bool = Field(
-        False, description="True when opena2a was unavailable and a mock result was stored"
+        False,
+        description="True when opena2a was unavailable and a mock result was stored",
     )
-    message: Optional[str] = Field(
-        None, description="Informational message (e.g. install instructions when mocked)"
+    message: str | None = Field(
+        None,
+        description="Informational message (e.g. install instructions when mocked)",
     )
 
 
@@ -124,15 +131,15 @@ class AuditLogIn(BaseModel):
     so agents never need the secret — they only submit the auditable fields.
     """
 
-    mlbom_id: Optional[int] = None
-    policy_id: Optional[int] = None
+    mlbom_id: int | None = None
+    policy_id: int | None = None
     action: PolicyAction
-    model_name: Optional[str] = Field(None, max_length=255)
-    action_type: Optional[str] = Field(None, max_length=64)
-    agent_id: Optional[str] = Field(None, max_length=255, description="Governing agent identifier")
-    tool_name: Optional[str] = Field(None, max_length=255)
-    input_summary: Optional[str] = Field(None, max_length=1024, description="Short tool-input digest")
-    decision_reason: Optional[str] = Field(None, max_length=2048)
+    model_name: str | None = Field(None, max_length=255)
+    action_type: str | None = Field(None, max_length=64)
+    agent_id: str | None = Field(None, max_length=255, description="Governing agent identifier")
+    tool_name: str | None = Field(None, max_length=255)
+    input_summary: str | None = Field(None, max_length=1024, description="Short tool-input digest")
+    decision_reason: str | None = Field(None, max_length=2048)
     details: dict[str, Any] = Field(default_factory=dict)
 
 
@@ -140,21 +147,21 @@ class AuditLogOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
-    mlbom_id: Optional[int]
-    policy_id: Optional[int]
+    mlbom_id: int | None
+    policy_id: int | None
     action: PolicyAction
-    model_name: Optional[str]
-    action_type: Optional[str]
-    agent_id: Optional[str] = None
-    tool_name: Optional[str] = None
-    input_summary: Optional[str] = None
-    decision_reason: Optional[str] = None
-    hmac_hash: Optional[str] = None
-    previous_hash: Optional[str] = None
+    model_name: str | None
+    action_type: str | None
+    agent_id: str | None = None
+    tool_name: str | None = None
+    input_summary: str | None = None
+    decision_reason: str | None = None
+    hmac_hash: str | None = None
+    previous_hash: str | None = None
     timestamp: datetime
     details: dict[str, Any]
     # Only populated by the chain-verification endpoint.
-    chain_valid: Optional[bool] = None
+    chain_valid: bool | None = None
 
 
 class AuditChainStatus(BaseModel):
@@ -162,16 +169,16 @@ class AuditChainStatus(BaseModel):
 
     valid: bool
     total: int
-    broken_at: Optional[int] = None
-    first_id: Optional[int] = None
-    last_id: Optional[int] = None
+    broken_at: int | None = None
+    first_id: int | None = None
+    last_id: int | None = None
 
 
 class AuditLogsResponse(BaseModel):
     """Envelope returned by the plural ``GET /api/audit/logs`` endpoint."""
 
-    logs: List[AuditLogOut]
-    chain: Optional[AuditChainStatus] = None
+    logs: list[AuditLogOut]
+    chain: AuditChainStatus | None = None
 
 
 # ---------------------------------------------------------------------------
@@ -181,8 +188,8 @@ class RecentScan(BaseModel):
     scan_id: int
     mlbom_id: int
     workload_name: str
-    model_name: Optional[str]
-    governance_score: Optional[float]
+    model_name: str | None
+    governance_score: float | None
     issues_count: int
     mocked: bool = False
     scanned_at: datetime
@@ -199,22 +206,22 @@ class RecentViolation(BaseModel):
 
     audit_id: int
     action: PolicyAction
-    model_name: Optional[str] = None
-    agent_id: Optional[str] = None
-    tool_name: Optional[str] = None
-    policy_name: Optional[str] = None
-    decision_reason: Optional[str] = None
+    model_name: str | None = None
+    agent_id: str | None = None
+    tool_name: str | None = None
+    policy_name: str | None = None
+    decision_reason: str | None = None
     timestamp: datetime
 
 
 class ScoreTrendPoint(BaseModel):
     date: str  # ISO date (YYYY-MM-DD)
-    score: Optional[float]
+    score: float | None
 
 
 class ScoreTrend(BaseModel):
     days: int
-    points: List[ScoreTrendPoint]
+    points: list[ScoreTrendPoint]
 
 
 class DashboardSummary(BaseModel):
@@ -228,30 +235,30 @@ class DashboardSummary(BaseModel):
     governed_workloads: int
     compliance_score: int
     policy_violations: int
-    recent_scans: List[RecentScan]
-    top_issues: List[TopIssue]
+    recent_scans: list[RecentScan]
+    top_issues: list[TopIssue]
     # --- Week 3 additions ------------------------------------------------ #
-    recent_violations: List[RecentViolation] = Field(default_factory=list)
-    score_trend: List[ScoreTrendPoint] = Field(default_factory=list)
-    top_issue_types: List[TopIssue] = Field(default_factory=list)
+    recent_violations: list[RecentViolation] = Field(default_factory=list)
+    score_trend: list[ScoreTrendPoint] = Field(default_factory=list)
+    top_issue_types: list[TopIssue] = Field(default_factory=list)
 
 
 class DashboardTimelinePoint(BaseModel):
     date: str  # ISO date (YYYY-MM-DD)
     scans: int
-    avg_score: Optional[float]
+    avg_score: float | None
 
 
 class DashboardWorkload(BaseModel):
     id: int
     cluster_name: str
     workload_name: str
-    model_name: Optional[str]
-    framework: Optional[str]
+    model_name: str | None
+    framework: str | None
     created_at: datetime
     governed: bool
-    latest_score: Optional[float]
-    latest_scan_at: Optional[datetime]
+    latest_score: float | None
+    latest_scan_at: datetime | None
     policy_action: PolicyAction
     # Week 3: enriched governance status for filtering/visualization.
     status: Literal["governed", "pending", "violation"] = "pending"
@@ -261,7 +268,7 @@ class DashboardWorkload(BaseModel):
 class DashboardWorkloadsResponse(BaseModel):
     """Paginated workloads list returned by ``GET /api/dashboard/workloads``."""
 
-    workloads: List[DashboardWorkload]
+    workloads: list[DashboardWorkload]
     total: int
     limit: int
     offset: int
@@ -269,7 +276,7 @@ class DashboardWorkloadsResponse(BaseModel):
 
 class DashboardTimeline(BaseModel):
     days: int
-    points: List[DashboardTimelinePoint]
+    points: list[DashboardTimelinePoint]
 
 
 # ---------------------------------------------------------------------------
@@ -284,11 +291,11 @@ class PolicySyncMessage(BaseModel):
     """
 
     type: Literal["policy_update", "hello", "heartbeat"]
-    event: Optional[Literal["create", "update", "delete"]] = None
-    policy_id: Optional[int] = None
-    agent_id: Optional[str] = None
-    message: Optional[str] = None
-    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    event: Literal["create", "update", "delete"] | None = None
+    policy_id: int | None = None
+    agent_id: str | None = None
+    message: str | None = None
+    timestamp: datetime = Field(default_factory=lambda: datetime.now(UTC))
 
 
 # ---------------------------------------------------------------------------
@@ -300,15 +307,15 @@ ApprovalStatus = Literal["pending", "approved", "rejected"]
 
 class ApprovalRequestIn(BaseModel):
     request_type: ApprovalRequestType
-    resource_id: Optional[str] = Field(None, max_length=512)
-    reason: Optional[str] = Field(None, max_length=2048)
+    resource_id: str | None = Field(None, max_length=512)
+    reason: str | None = Field(None, max_length=2048)
     details: dict[str, Any] = Field(default_factory=dict)
 
 
 class ApprovalDecisionIn(BaseModel):
     """Body for approve/reject endpoints."""
 
-    reason: Optional[str] = Field(None, max_length=2048)
+    reason: str | None = Field(None, max_length=2048)
 
 
 class ApprovalRequestOut(BaseModel):
@@ -316,14 +323,14 @@ class ApprovalRequestOut(BaseModel):
 
     id: int
     request_type: ApprovalRequestType
-    resource_id: Optional[str]
-    reason: Optional[str]
-    requested_by: Optional[str]
+    resource_id: str | None
+    reason: str | None
+    requested_by: str | None
     status: ApprovalStatus
-    approved_by: Optional[str]
-    approval_reason: Optional[str]
+    approved_by: str | None
+    approval_reason: str | None
     created_at: datetime
-    approved_at: Optional[datetime]
+    approved_at: datetime | None
     details: dict[str, Any]
 
 
@@ -335,19 +342,19 @@ class OpaStatusOut(BaseModel):
     backend: str
     policy_path: str
     policy_version: str
-    last_sync: Optional[str] = None
-    last_error: Optional[str] = None
+    last_sync: str | None = None
+    last_error: str | None = None
     rules_loaded: int = 0
 
 
 class OpaEvaluateRequest(BaseModel):
     """Ad-hoc OPA evaluation request (used by the Settings page + tests)."""
 
-    model_name: Optional[str] = None
-    framework: Optional[str] = None
-    workload_name: Optional[str] = None
-    cluster_name: Optional[str] = None
-    container_image: Optional[str] = None
+    model_name: str | None = None
+    framework: str | None = None
+    workload_name: str | None = None
+    cluster_name: str | None = None
+    container_image: str | None = None
     has_governance_policy: bool = False
     gpu_spike: bool = False
     has_unauthorized_oauth_token: bool = False

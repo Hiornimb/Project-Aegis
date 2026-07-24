@@ -37,17 +37,19 @@ backend:
     governanceScoreAlertThreshold: "50"
     rateLimitEnabled: "false"
     authEnabled: "false"
-  # Secrets — DUMMY VALUES FOR LOCAL TESTING
+  # Secrets — local-testing defaults are self-consistent with the embedded
+  # Postgres (Service `aegis-postgres`, password `aegis_password`). OVERRIDE
+  # all of these in production via `helm install -f my-values.yaml` or --set.
   secrets:
-    databaseUrl: "postgresql://aegis:changeme@postgres:5432/aegis_governance"
-    auditHmacSecret: "my-super-secret-hmac-key-12345-abcde"
-    adminApiKey: "admin-key-98765-xyz"
-    slackWebhookUrl: "https://hooks.slack.com/services/DUMMY/DUMMY/DUMMY"
-    smtpHost: "smtp.gmail.com"
-    smtpUser: "dummy@gmail.com"
-    smtpPassword: "dummy-password-123"
-    smtpFrom: "dummy@gmail.com"
-    emailAlertTo: "admin@local.com"
+    databaseUrl: "postgresql://aegis:aegis_password@aegis-postgres:5432/aegis_governance"
+    auditHmacSecret: "change-me-to-a-long-random-secret-in-production"
+    adminApiKey: "aegis-admin-dev-key"
+    slackWebhookUrl: ""           # empty = Slack alerts disabled
+    smtpHost: ""                  # empty = email alerts disabled
+    smtpUser: ""
+    smtpPassword: ""
+    smtpFrom: ""
+    emailAlertTo: ""
   # Mount the OPA/Rego policy bundle from a ConfigMap (GitOps).
   opaPolicyConfigMap: ""
   healthcheck:

@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Project Aegis.
+# SPDX-License-Identifier: Apache-2.0
+
 """Advanced Shadow-AI heuristic detection (Week 4).
 
 Complements the policy-based Shadow-AI alert (no governing policy) with
@@ -14,11 +17,12 @@ runtime heuristics derived from the ML-BOM document + k8s-aibom metadata:
 Each finding is returned as a structured issue; the caller (the webhook) stores
 it as a ``ScanResult`` with severity ``critical`` and dispatches an alert.
 """
+
 from __future__ import annotations
 
 import logging
 from dataclasses import dataclass, field
-from typing import Any, Optional
+from typing import Any
 
 from src.policy_engine.opa_evaluator import KNOWN_SHADOW_IMAGES, _is_shadow_image
 
@@ -61,7 +65,7 @@ def _extract_components(bom: dict[str, Any]) -> list[dict[str, Any]]:
     return []
 
 
-def _extract_container_image(bom: dict[str, Any]) -> Optional[str]:
+def _extract_container_image(bom: dict[str, Any]) -> str | None:
     for comp in _extract_components(bom):
         if str(comp.get("type", "")).lower() == "container":
             name = comp.get("name")
@@ -96,7 +100,7 @@ def _extract_secrets(bom: dict[str, Any]) -> list[dict[str, Any]]:
 def scan_bom_for_shadow_ai(
     bom: dict[str, Any],
     *,
-    workload_name: Optional[str] = None,
+    workload_name: str | None = None,
 ) -> list[HeuristicFinding]:
     """Run all Shadow-AI heuristics against a BOM document.
 
@@ -124,17 +128,19 @@ def scan_bom_for_shadow_ai(
         except (TypeError, ValueError):
             pass
     if gpu_spike:
-        findings.append(HeuristicFinding(
-            signal="gpu_spike",
-            severity="critical",
-            code="shadow_ai.gpu_spike",
-            message=(
-                f"Workload {wl!r} shows sustained GPU utilization "
-                f"(util={util}, hours={hours}) above the threshold — possible "
-                "unsanctioned training job."
-            ),
-            details={"gpu_utilization": util, "gpu_hours": hours, "workload": wl},
-        ))
+        findings.append(
+            HeuristicFinding(
+                signal="gpu_spike",
+                severity="critical",
+                code="shadow_ai.gpu_spike",
+                message=(
+                    f"Workload {wl!r} shows sustained GPU utilization "
+                    f"(util={util}, hours={hours}) above the threshold — possible "
+                    "unsanctioned training job."
+                ),
+                details={"gpu_utilization": util, "gpu_hours": hours, "workload": wl},
+            )
+        )
 
     # --- 2. Unauthorized OAuth tokens ----------------------------------- #
     for secret in _extract_secrets(bom):
@@ -143,30 +149,34 @@ def scan_bom_for_shadow_ai(
             continue
         if name in OAUTH_SECRET_ALLOWLIST:
             continue
-        findings.append(HeuristicFinding(
-            signal="unauthorized_oauth",
-            severity="critical",
-            code="shadow_ai.unauthorized_oauth",
-            message=(
-                f"Workload {wl!r} references secret {secret.get('name')!r} "
-                "matching an OAuth/API-key pattern that is not allow-listed."
-            ),
-            details={"secret_name": secret.get("name"), "workload": wl},
-        ))
+        findings.append(
+            HeuristicFinding(
+                signal="unauthorized_oauth",
+                severity="critical",
+                code="shadow_ai.unauthorized_oauth",
+                message=(
+                    f"Workload {wl!r} references secret {secret.get('name')!r} "
+                    "matching an OAuth/API-key pattern that is not allow-listed."
+                ),
+                details={"secret_name": secret.get("name"), "workload": wl},
+            )
+        )
 
     # --- 3. Known Shadow-AI container images ---------------------------- #
     image = _extract_container_image(bom)
     if _is_shadow_image(image):
-        findings.append(HeuristicFinding(
-            signal="shadow_image",
-            severity="critical",
-            code="shadow_ai.known_image",
-            message=(
-                f"Workload {wl!r} uses a known Shadow-AI container image "
-                f"{image!r} (matches {KNOWN_SHADOW_IMAGES})."
-            ),
-            details={"container_image": image, "workload": wl},
-        ))
+        findings.append(
+            HeuristicFinding(
+                signal="shadow_image",
+                severity="critical",
+                code="shadow_ai.known_image",
+                message=(
+                    f"Workload {wl!r} uses a known Shadow-AI container image "
+                    f"{image!r} (matches {KNOWN_SHADOW_IMAGES})."
+                ),
+                details={"container_image": image, "workload": wl},
+            )
+        )
 
     return findings
 

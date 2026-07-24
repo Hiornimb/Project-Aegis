@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Project Aegis.
+// SPDX-License-Identifier: Apache-2.0
+
 /**
  * GovernanceScore — overall compliance score card + trend chart (Recharts).
  */

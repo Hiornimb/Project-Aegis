@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Project Aegis.
+# SPDX-License-Identifier: Apache-2.0
+
 """Policy management endpoints.
 
 Routes:
@@ -13,10 +16,11 @@ Every create / update / delete broadcasts a ``policy_update`` message over the
 real time. The broadcast is fire-and-forget via the WS manager's
 ``broadcast_sync`` (safe to call from these sync, threadpool handlers).
 """
+
 from __future__ import annotations
 
 import logging
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy.exc import IntegrityError
@@ -62,7 +66,7 @@ def _broadcast_policy_change(request: Request, event: str, policy_id: int | None
         "type": "policy_update",
         "event": event,
         "policy_id": policy_id,
-        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "timestamp": datetime.now(UTC).isoformat(),
         "message": f"Policy {event} (id={policy_id}); agents should re-fetch policies.",
     }
     try:
@@ -108,9 +112,7 @@ def post_policy(
     except PolicyConflictError as exc:
         db.rollback()
         logger.warning("Policy creation rejected (conflict): %s", exc)
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT, detail=str(exc)
-        ) from exc
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
     except IntegrityError as exc:
         db.rollback()
         logger.warning("Policy creation failed (duplicate name=%s): %s", payload.name, exc)
@@ -203,13 +205,11 @@ def opa_evaluate(payload: OpaEvaluateRequest) -> OpaEvaluateResponse:
 @router.post("/opa-sync", response_model=OpaStatusOut)
 def opa_sync() -> OpaStatusOut:
     """Trigger a manual re-load of the Rego policy bundle from Git."""
-    from src.policy_engine import opa_evaluator
     from src.monitoring import metrics
+    from src.policy_engine import opa_evaluator
 
     s = opa_evaluator.load_policies()
-    metrics.opa_policy_version.set(
-        int(s.policy_version, 16) % (2**31) if s.policy_version else 0
-    )
+    metrics.opa_policy_version.set(int(s.policy_version, 16) % (2**31) if s.policy_version else 0)
     return OpaStatusOut(
         enabled=s.enabled,
         backend=s.backend,

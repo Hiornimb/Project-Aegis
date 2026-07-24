@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Project Aegis.
+# SPDX-License-Identifier: Apache-2.0
+
 """Slack alert channel.
 
 Posts a JSON payload to a Slack incoming-webhook URL. Uses only the standard
@@ -5,12 +8,13 @@ library (``urllib.request``) so no extra dependency is required. All network
 errors are caught and logged — alerting is best-effort and must never break
 the request path that triggered the alert.
 """
+
 from __future__ import annotations
 
 import json
 import logging
 from typing import Any
-from urllib import request, error
+from urllib import error, request
 
 from src.config import settings
 
@@ -21,8 +25,13 @@ def is_configured() -> bool:
     return bool(settings.slack_webhook_url)
 
 
-def send(message: str, *, title: str = "Project Aegis Alert", color: str = "danger",
-         fields: dict[str, Any] | None = None) -> bool:
+def send(
+    message: str,
+    *,
+    title: str = "Project Aegis Alert",
+    color: str = "danger",
+    fields: dict[str, Any] | None = None,
+) -> bool:
     """Send a Slack alert. Returns True on success, False otherwise.
 
     Args:
@@ -44,8 +53,7 @@ def send(message: str, *, title: str = "Project Aegis Alert", color: str = "dang
     }
     if fields:
         attachment["fields"] = [
-            {"title": k, "value": str(v), "short": len(str(v)) < 80}
-            for k, v in fields.items()
+            {"title": k, "value": str(v), "short": len(str(v)) < 80} for k, v in fields.items()
         ]
 
     payload = json.dumps({"attachments": [attachment]}).encode("utf-8")
@@ -53,7 +61,7 @@ def send(message: str, *, title: str = "Project Aegis Alert", color: str = "dang
         url, data=payload, headers={"Content-Type": "application/json"}, method="POST"
     )
     try:
-        with request.urlopen(req, timeout=10) as resp:  # noqa: S310 — configured URL
+        with request.urlopen(req, timeout=10) as resp:
             if 200 <= resp.status < 300:
                 logger.info("Slack alert sent: %s", title)
                 return True

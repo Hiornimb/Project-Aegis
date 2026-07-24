@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Project Aegis.
+# SPDX-License-Identifier: Apache-2.0
+
 """Seed default governance policies into the database.
 
 Idempotent: policies that already exist (by name) are left untouched. Run on
@@ -11,6 +14,7 @@ Default policy set:
        Allow inference for explicitly approved open-weight models.
        model_names: ["llama3", "mistral"], action: allow
 """
+
 from __future__ import annotations
 
 import logging
@@ -57,14 +61,18 @@ def seed_policies() -> int:
         for spec in DEFAULT_POLICIES:
             exists = db.scalar(select(Policy).where(Policy.name == spec["name"]))
             if exists is not None:
-                logger.info("Policy '%s' already exists (id=%s) — skipping.", spec["name"], exists.id)
+                logger.info(
+                    "Policy '%s' already exists (id=%s) — skipping.", spec["name"], exists.id
+                )
                 continue
             policy = Policy(**spec)
             db.add(policy)
             db.commit()
             db.refresh(policy)
             inserted += 1
-            logger.info("Seeded policy '%s' (id=%s, action=%s).", policy.name, policy.id, policy.action)
+            logger.info(
+                "Seeded policy '%s' (id=%s, action=%s).", policy.name, policy.id, policy.action
+            )
     finally:
         db.close()
     return inserted

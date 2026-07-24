@@ -1,4 +1,7 @@
 /// <reference types="vitest" />
+// Copyright (c) 2026 Project Aegis.
+// SPDX-License-Identifier: Apache-2.0
+
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 
@@ -41,5 +44,11 @@ export default defineConfig({
   build: {
     outDir: "dist",
     sourcemap: false,
+  },
+  test: {
+    environment: "jsdom",
+    globals: true,
+    setupFiles: ["./src/__tests__/setup.ts"],
+    css: false,
   },
 });

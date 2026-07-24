@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Project Aegis.
+// SPDX-License-Identifier: Apache-2.0
+
 /**
  * usePolicySync — subscribe to the backend /ws/policy-sync WebSocket.
  *

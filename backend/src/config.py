@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Project Aegis.
+# SPDX-License-Identifier: Apache-2.0
+
 """Central runtime configuration for Project Aegis.
 
 All Week 3 settings (HMAC secret, alerting channels, score threshold) are read
@@ -12,10 +15,11 @@ constant — changing it invalidates every previously stored ``hmac_hash``.
 When unset, a deterministic dev-only value is used so local/test runs work;
 this is logged loudly at startup.
 """
+
 from __future__ import annotations
 
-import os
 import logging
+import os
 
 logger = logging.getLogger("aegis.config")
 
@@ -76,7 +80,11 @@ class Settings:
 
     @property
     def smtp_use_tls(self) -> bool:
-        return (_get("EMAIL_SMTP_USE_TLS", "true") or "true").lower() in {"1", "true", "yes"}
+        return (_get("EMAIL_SMTP_USE_TLS", "true") or "true").lower() in {
+            "1",
+            "true",
+            "yes",
+        }
 
     # --- Alerting thresholds --------------------------------------------- #
     @property
@@ -122,12 +130,20 @@ class Settings:
     @property
     def auth_enabled(self) -> bool:
         """When False, auth is bypassed (dev/test only)."""
-        return (_get("AEGIS_AUTH_ENABLED", "false") or "false").lower() in {"1", "true", "yes"}
+        return (_get("AEGIS_AUTH_ENABLED", "false") or "false").lower() in {
+            "1",
+            "true",
+            "yes",
+        }
 
     # --- Week 4: rate limiting -------------------------------------------- #
     @property
     def rate_limit_enabled(self) -> bool:
-        return (_get("AEGIS_RATE_LIMIT_ENABLED", "false") or "false").lower() in {"1", "true", "yes"}
+        return (_get("AEGIS_RATE_LIMIT_ENABLED", "false") or "false").lower() in {
+            "1",
+            "true",
+            "yes",
+        }
 
     @property
     def rate_limit_default(self) -> str:

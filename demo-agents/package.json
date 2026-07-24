@@ -2,7 +2,7 @@
   "name": "@aegis/demo-agent",
   "version": "0.1.0",
   "description": "Demo LangChain agent guarded by the Project Aegis governance wrapper",
-  "license": "MIT",
+  "license": "Apache-2.0",
   "private": true,
   "scripts": {
     "start": "ts-node langchain-agent.ts",
@@ -10,12 +10,12 @@
   },
   "dependencies": {
     "langchain": "^1.5.3",
-    "governance-sdk": "^0.18.1"
+    "governance-sdk": "^0.19.0"
   },
   "devDependencies": {
-    "typescript": "^5.4.5",
+    "typescript": "^7.0.2",
     "ts-node": "^10.9.2",
-    "@types/node": "^20.12.12"
+    "@types/node": "^26.1.1"
   },
   "engines": {
     "node": ">=18"

@@ -1,11 +1,15 @@
+# Copyright (c) 2026 Project Aegis.
+# SPDX-License-Identifier: Apache-2.0
+
 """Smoke tests that don't require a live database.
 
 The policies endpoint is exercised with a mocked DB session via FastAPI's
 dependency-override mechanism, so the suite runs anywhere without Postgres.
 """
+
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from unittest.mock import MagicMock
 
 from fastapi.testclient import TestClient
@@ -40,7 +44,7 @@ def test_policies_returns_list_with_mock_db() -> None:
             action="block",
             model_names=[],
             is_active=True,
-            created_at=datetime.now(timezone.utc),
+            created_at=datetime.now(UTC),
         )
     ]
     app.dependency_overrides[get_db] = _override_db(mock_db)
@@ -69,7 +73,7 @@ def test_create_policy_with_mock_db() -> None:
 
     def _refresh(obj):
         obj.id = 42
-        obj.created_at = datetime.now(timezone.utc)
+        obj.created_at = datetime.now(UTC)
 
     mock_db.commit.side_effect = _commit
     mock_db.refresh.side_effect = _refresh

@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Project Aegis.
+# SPDX-License-Identifier: Apache-2.0
+
 """OPA/Rego policy evaluation (Week 4 GitOps policy engine).
 
 Loads Rego policies from Git (``OPA_POLICY_PATH``) and evaluates them against
@@ -14,6 +17,7 @@ rather than a generic Rego parser — the Rego file is the source of truth and
 the fallback mirrors it. ``GET /api/policies/opa-status`` reports which backend
 is active and the loaded policy version.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -25,7 +29,7 @@ import subprocess
 import threading
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 from src.config import settings
 
@@ -48,8 +52,8 @@ class OpaStatus:
     backend: str  # "opa" | "python-fallback" | "disabled"
     policy_path: str
     policy_version: str  # sha256[:12] of the loaded Rego source
-    last_sync: Optional[str] = None  # ISO timestamp
-    last_error: Optional[str] = None
+    last_sync: str | None = None  # ISO timestamp
+    last_error: str | None = None
     rules_loaded: int = 0
 
 
@@ -70,7 +74,7 @@ _lock = threading.Lock()
 _loaded_source: str = ""
 _loaded_version: str = "000000000000"
 _loaded_at: str = ""
-_last_error: Optional[str] = None
+_last_error: str | None = None
 _rules_count: int = 0
 
 
@@ -107,10 +111,11 @@ def _read_policy_source() -> str:
     p = Path(path)
     if not p.is_absolute():
         candidates = [
-            Path.cwd() / path,                       # current working dir
-            Path(__file__).resolve().parents[3] / path,  # repo root (<repo>/backend/src/.../ -> repo)
+            Path.cwd() / path,  # current working dir
+            Path(__file__).resolve().parents[3]
+            / path,  # repo root (<repo>/backend/src/.../ -> repo)
             Path(__file__).resolve().parents[2] / path,  # backend/ dir
-            Path("/app") / path,                     # Docker container root
+            Path("/app") / path,  # Docker container root
         ]
         for c in candidates:
             if c.exists():
@@ -134,20 +139,23 @@ def load_policies() -> OpaStatus:
             source = _read_policy_source()
             _loaded_source = source
             _loaded_version = hashlib.sha256(source.encode("utf-8")).hexdigest()[:12]
-            _loaded_at = _dt.datetime.now(_dt.timezone.utc).isoformat()
+            _loaded_at = _dt.datetime.now(_dt.UTC).isoformat()
             _last_error = None
             # Crude rule count: lines that look like ``rule_name if {``.
             _rules_count = sum(
-                1 for line in source.splitlines()
+                1
+                for line in source.splitlines()
                 if line.strip() and " if " in line and "default" not in line
             )
             logger.info(
                 "OPA policies loaded: version=%s rules=%d bytes=%d",
-                _loaded_version, _rules_count, len(source),
+                _loaded_version,
+                _rules_count,
+                len(source),
             )
         except Exception as exc:
             _last_error = str(exc)
-            logger.exception("Failed to load OPA policies: %s", exc)
+            logger.exception("Failed to load OPA policies")
     return get_status()
 
 
@@ -182,11 +190,11 @@ def _opa_available() -> bool:
 # --------------------------------------------------------------------------- #
 def build_input(
     *,
-    model_name: Optional[str],
-    framework: Optional[str] = None,
-    workload_name: Optional[str] = None,
-    cluster_name: Optional[str] = None,
-    container_image: Optional[str] = None,
+    model_name: str | None,
+    framework: str | None = None,
+    workload_name: str | None = None,
+    cluster_name: str | None = None,
+    container_image: str | None = None,
     has_governance_policy: bool = False,
     gpu_spike: bool = False,
     has_unauthorized_oauth_token: bool = False,
@@ -205,7 +213,7 @@ def build_input(
     }
 
 
-def _is_shadow_image(image: Optional[str]) -> bool:
+def _is_shadow_image(image: str | None) -> bool:
     if not image:
         return False
     img = image.strip().lower()
@@ -252,10 +260,14 @@ def _eval_with_opa_cli(input_obj: dict[str, Any]) -> OpaDecision:
 
     try:
         cmd = [
-            settings.opa_binary_path, "eval",
-            "--format", "json",
-            "--data", rego_path,
-            "--input", "/dev/stdin",
+            settings.opa_binary_path,
+            "eval",
+            "--format",
+            "json",
+            "--data",
+            rego_path,
+            "--input",
+            "/dev/stdin",
             "data.aegis.decision",
         ]
         proc = subprocess.run(
@@ -274,7 +286,9 @@ def _eval_with_opa_cli(input_obj: dict[str, Any]) -> OpaDecision:
         action = str(result.get("action", "allow"))
         reason = str(result.get("reason", "OPA evaluated (no reason)."))
         return OpaDecision(
-            action=action, reason=reason, backend="opa",
+            action=action,
+            reason=reason,
+            backend="opa",
             signals={"raw": result},
         )
     finally:

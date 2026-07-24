@@ -1,9 +1,13 @@
+# Copyright (c) 2026 Project Aegis.
+# SPDX-License-Identifier: Apache-2.0
+
 """Email alert channel via SMTP.
 
 Uses the standard-library ``smtplib`` (with optional STARTTLS) so no extra
 dependency is required. Connection/auth errors are caught and logged — alerting
 is best-effort and must never break the request path that triggered the alert.
 """
+
 from __future__ import annotations
 
 import logging
@@ -20,8 +24,12 @@ def is_configured() -> bool:
     return bool(settings.smtp_host and settings.email_alert_to and settings.smtp_from)
 
 
-def send(message: str, *, subject: str = "Project Aegis Alert",
-         fields: dict[str, Any] | None = None) -> bool:
+def send(
+    message: str,
+    *,
+    subject: str = "Project Aegis Alert",
+    fields: dict[str, Any] | None = None,
+) -> bool:
     """Send an email alert. Returns True on success, False otherwise."""
     if not is_configured():
         logger.debug("Email alert skipped (SMTP not fully configured).")

@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Project Aegis.
+# SPDX-License-Identifier: Apache-2.0
+
 """CRUD + evaluation service for governance policies.
 
 This module is the canonical home for policy operations. The legacy
@@ -16,11 +19,12 @@ Policy semantics
   over a wildcard policy. Among equally specific rules, action precedence is
   ``block`` > ``mask`` > ``allow``.
 """
+
 from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
-from typing import Any, List, Optional
+from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -59,23 +63,23 @@ class PolicyDecision:
     """Outcome of evaluating a model against the active policy set."""
 
     action: str  # "allow" | "block" | "mask"
-    policy_id: Optional[int]
-    policy_name: Optional[str]
-    model_name: Optional[str]
+    policy_id: int | None
+    policy_name: str | None
+    model_name: str | None
     reason: str
 
 
 # --------------------------------------------------------------------------- #
 # Helpers
 # --------------------------------------------------------------------------- #
-def _is_wildcard(names: Optional[List[str]]) -> bool:
+def _is_wildcard(names: list[str] | None) -> bool:
     """True when ``names`` is empty or contains the ``*`` wildcard."""
     if not names:
         return True
     return WILDCARD in names
 
 
-def _matches_model(policy: Policy, model_name: Optional[str]) -> bool:
+def _matches_model(policy: Policy, model_name: str | None) -> bool:
     names = policy.model_names or []
     if _is_wildcard(names):
         return True
@@ -84,7 +88,7 @@ def _matches_model(policy: Policy, model_name: Optional[str]) -> bool:
     return model_name in names
 
 
-def _sets_intersect(a: Optional[List[str]], b: Optional[List[str]]) -> bool:
+def _sets_intersect(a: list[str] | None, b: list[str] | None) -> bool:
     """True when the two model-name sets overlap (wildcards intersect all)."""
     a, b = a or [], b or []
     if _is_wildcard(a) or _is_wildcard(b):
@@ -92,14 +96,14 @@ def _sets_intersect(a: Optional[List[str]], b: Optional[List[str]]) -> bool:
     return bool(set(a) & set(b))
 
 
-def _specificity(policy: Policy, model_name: Optional[str]) -> int:
+def _specificity(policy: Policy, model_name: str | None) -> int:
     """2 = policy names the model explicitly, 1 = wildcard, 0 = no match."""
     if not _matches_model(policy, model_name):
         return 0
     return 1 if _is_wildcard(policy.model_names) else 2
 
 
-def _validate_no_conflict(db: Session, policy: Policy, exclude_id: Optional[int] = None) -> None:
+def _validate_no_conflict(db: Session, policy: Policy, exclude_id: int | None = None) -> None:
     """Ensure no other *active* policy with a *different* action overlaps.
 
     Two active policies conflict when their ``model_names`` sets intersect and
@@ -112,7 +116,7 @@ def _validate_no_conflict(db: Session, policy: Policy, exclude_id: Optional[int]
     )
     if exclude_id is not None:
         stmt = stmt.where(Policy.id != exclude_id)
-    others: List[Policy] = list(db.scalars(stmt).all())
+    others: list[Policy] = list(db.scalars(stmt).all())
 
     for other in others:
         if _sets_intersect(policy.model_names, other.model_names):
@@ -130,9 +134,9 @@ def create_policy(
     db: Session,
     *,
     name: str,
-    description: Optional[str] = None,
+    description: str | None = None,
     action: str = "block",
-    model_names: Optional[List[str]] = None,
+    model_names: list[str] | None = None,
     is_active: bool = True,
 ) -> Policy:
     """Create and persist a new policy.
@@ -178,7 +182,7 @@ def get_policy(db: Session, policy_id: int) -> Policy:
     return policy
 
 
-def list_policies(db: Session, active_only: bool = False) -> List[Policy]:
+def list_policies(db: Session, active_only: bool = False) -> list[Policy]:
     """List policies ordered by id, optionally filtering to active only."""
     stmt = select(Policy).order_by(Policy.id.asc())
     if active_only:
@@ -239,9 +243,9 @@ def delete_policy(db: Session, policy_id: int) -> None:
 # --------------------------------------------------------------------------- #
 def evaluate_policy(
     db: Session,
-    model_name: Optional[str],
-    action_type: Optional[str] = None,
-) -> Optional[PolicyDecision]:
+    model_name: str | None,
+    action_type: str | None = None,
+) -> PolicyDecision | None:
     """Evaluate a model against all active policies.
 
     Args:
@@ -257,9 +261,9 @@ def evaluate_policy(
         "allow" by default).
     """
     stmt = select(Policy).where(Policy.is_active.is_(True)).order_by(Policy.id.asc())
-    policies: List[Policy] = list(db.scalars(stmt).all())
+    policies: list[Policy] = list(db.scalars(stmt).all())
 
-    best: Optional[Policy] = None
+    best: Policy | None = None
     best_spec = 0
     best_rank = 0
 

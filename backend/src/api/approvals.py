@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Project Aegis.
+# SPDX-License-Identifier: Apache-2.0
+
 """Human-in-the-Loop (HITL) approval workflow (Week 4).
 
 Routes:
@@ -12,10 +15,11 @@ request here and block until an admin transitions it to ``approved``. The
 endpoint itself does not perform the gated action — callers check the status
 before proceeding, so the workflow composes with any operation.
 """
+
 from __future__ import annotations
 
 import logging
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
@@ -61,7 +65,10 @@ def create_request(
     metrics.approvals_total.labels(status="pending").inc()
     logger.info(
         "ApprovalRequest id=%s type=%s resource=%s requested_by=%s",
-        record.id, record.request_type, record.resource_id, principal.identity,
+        record.id,
+        record.request_type,
+        record.resource_id,
+        principal.identity,
     )
     return _to_out(record)
 
@@ -90,7 +97,10 @@ def get_request(
 ) -> ApprovalRequestOut:
     row = db.get(ApprovalRequest, request_id)
     if row is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"ApprovalRequest id={request_id} not found")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"ApprovalRequest id={request_id} not found",
+        )
     return _to_out(row)
 
 
@@ -103,7 +113,10 @@ def _transition(
 ) -> ApprovalRequest:
     row = db.get(ApprovalRequest, request_id)
     if row is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"ApprovalRequest id={request_id} not found")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"ApprovalRequest id={request_id} not found",
+        )
     if row.status != "pending":
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -112,13 +125,16 @@ def _transition(
     row.status = new_status
     row.approved_by = principal.identity
     row.approval_reason = reason
-    row.approved_at = datetime.now(timezone.utc)
+    row.approved_at = datetime.now(UTC)
     db.commit()
     db.refresh(row)
     metrics.approvals_total.labels(status=new_status).inc()
     logger.info(
         "ApprovalRequest id=%s -> %s by=%s reason=%s",
-        request_id, new_status, principal.identity, reason,
+        request_id,
+        new_status,
+        principal.identity,
+        reason,
     )
     return row
 

@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Project Aegis.
+# SPDX-License-Identifier: Apache-2.0
+
 """ML-BOM webhook ingestor.
 
 Persists incoming ML-BOM documents emitted by the k8s-aibom controller into the
@@ -7,6 +10,7 @@ schema, and runs the policy engine to flag violations up front.
 The actual OpenA2A scan is *not* triggered here — the FastAPI route schedules
 it as a background task (see ``src.main``) so the webhook returns quickly.
 """
+
 from __future__ import annotations
 
 import logging
@@ -46,9 +50,7 @@ def validate_cyclonedx_mlbom(payload: MLBOMIn) -> None:
 
     bom_format = bom.get("bomFormat")
     if bom_format is not None and str(bom_format).strip().lower() != "cyclonedx":
-        raise InvalidMLBOMError(
-            f"Unsupported bomFormat {bom_format!r}; expected 'CycloneDX'."
-        )
+        raise InvalidMLBOMError(f"Unsupported bomFormat {bom_format!r}; expected 'CycloneDX'.")
 
     components = bom.get("components")
     if components is not None and not isinstance(components, list):

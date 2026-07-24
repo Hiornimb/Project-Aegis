@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Project Aegis.
+# SPDX-License-Identifier: Apache-2.0
+
 """SQLAlchemy ORM models for Project Aegis.
 
 Models:
@@ -12,10 +15,11 @@ PostgreSQL in production (rendered as ``JSONB``) and SQLite in tests
 (rendered as ``JSON`` / ``TEXT``). The Alembic migrations explicitly use
 ``postgresql.JSONB`` so the production schema is unaffected.
 """
+
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any, List, Optional
+from typing import Any
 
 from sqlalchemy import (
     JSON,
@@ -41,17 +45,19 @@ class MLBOM(Base):
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
     cluster_name: Mapped[str] = mapped_column(String(255), index=True, nullable=False)
     workload_name: Mapped[str] = mapped_column(String(512), index=True, nullable=False)
-    model_name: Mapped[Optional[str]] = mapped_column(String(255), index=True, nullable=True)
-    framework: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    model_name: Mapped[str | None] = mapped_column(String(255), index=True, nullable=True)
+    framework: Mapped[str | None] = mapped_column(String(255), nullable=True)
     bom_json: Mapped[Any] = mapped_column(JSONType, nullable=False, default=dict)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
 
-    scans: Mapped[List["ScanResult"]] = relationship(
-        back_populates="mlbom", cascade="all, delete-orphan", order_by="ScanResult.scanned_at.desc()"
+    scans: Mapped[list[ScanResult]] = relationship(
+        back_populates="mlbom",
+        cascade="all, delete-orphan",
+        order_by="ScanResult.scanned_at.desc()",
     )
-    audit_events: Mapped[List["AuditLog"]] = relationship(
+    audit_events: Mapped[list[AuditLog]] = relationship(
         back_populates="mlbom", cascade="all, delete-orphan"
     )
 
@@ -67,18 +73,18 @@ class Policy(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
     name: Mapped[str] = mapped_column(String(255), unique=True, index=True, nullable=False)
-    description: Mapped[Optional[str]] = mapped_column(String(2048), nullable=True)
+    description: Mapped[str | None] = mapped_column(String(2048), nullable=True)
     # One of: "block", "allow", "mask"
     action: Mapped[str] = mapped_column(String(32), nullable=False, default="block")
     # List of model names this policy applies to. An empty list or ["*"] acts
     # as a wildcard (matches every model).
-    model_names: Mapped[List[str]] = mapped_column(JSONType, nullable=False, default=list)
+    model_names: Mapped[list[str]] = mapped_column(JSONType, nullable=False, default=list)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
 
-    audit_events: Mapped[List["AuditLog"]] = relationship(back_populates="policy")
+    audit_events: Mapped[list[AuditLog]] = relationship(back_populates="policy")
 
     def __repr__(self) -> str:  # pragma: no cover - debug helper
         return f"<Policy id={self.id} name={self.name} action={self.action}>"
@@ -91,7 +97,7 @@ class ScanResult(Base):
     mlbom_id: Mapped[int] = mapped_column(
         ForeignKey("mlbom.id", ondelete="CASCADE"), index=True, nullable=False
     )
-    governance_score: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    governance_score: Mapped[float | None] = mapped_column(Float, nullable=True)
     issues: Mapped[Any] = mapped_column(JSONType, nullable=False, default=list)
     # Fix suggestions returned by `opena2a review`. Added in Week 2 migration.
     recommendations: Mapped[Any] = mapped_column(JSONType, nullable=False, default=list)
@@ -101,7 +107,7 @@ class ScanResult(Base):
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
 
-    mlbom: Mapped["MLBOM"] = relationship(back_populates="scans")
+    mlbom: Mapped[MLBOM] = relationship(back_populates="scans")
 
     def __repr__(self) -> str:  # pragma: no cover - debug helper
         return (
@@ -130,38 +136,38 @@ class AuditLog(Base):
     __tablename__ = "audit_log"
 
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
-    mlbom_id: Mapped[Optional[int]] = mapped_column(
+    mlbom_id: Mapped[int | None] = mapped_column(
         ForeignKey("mlbom.id", ondelete="SET NULL"), index=True, nullable=True
     )
-    policy_id: Mapped[Optional[int]] = mapped_column(
+    policy_id: Mapped[int | None] = mapped_column(
         ForeignKey("policy.id", ondelete="SET NULL"), index=True, nullable=True
     )
     # Enforcement action that was applied: "block" | "allow" | "mask"
     action: Mapped[str] = mapped_column(String(32), nullable=False)
     # The model the decision applied to (free-form, e.g. "vLLM", "llama3").
-    model_name: Mapped[Optional[str]] = mapped_column(String(255), index=True, nullable=True)
+    model_name: Mapped[str | None] = mapped_column(String(255), index=True, nullable=True)
     # The operation type being audited (e.g. "inference", "training", "lookup").
-    action_type: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    action_type: Mapped[str | None] = mapped_column(String(64), nullable=True)
     # --- Week 3: agent + tool context ------------------------------------ #
-    agent_id: Mapped[Optional[str]] = mapped_column(String(255), index=True, nullable=True)
-    tool_name: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    agent_id: Mapped[str | None] = mapped_column(String(255), index=True, nullable=True)
+    tool_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
     # Short, deterministic summary of the tool input (truncated for storage).
-    input_summary: Mapped[Optional[str]] = mapped_column(String(1024), nullable=True)
+    input_summary: Mapped[str | None] = mapped_column(String(1024), nullable=True)
     # Human-readable reason returned by the policy engine for this decision.
-    decision_reason: Mapped[Optional[str]] = mapped_column(String(2048), nullable=True)
+    decision_reason: Mapped[str | None] = mapped_column(String(2048), nullable=True)
     # --- Week 3: HMAC hash-chain ----------------------------------------- #
     # HMAC-SHA256(secret, previous_hash || canonical_entry_data), hex-encoded.
-    hmac_hash: Mapped[Optional[str]] = mapped_column(String(128), index=True, nullable=True)
+    hmac_hash: Mapped[str | None] = mapped_column(String(128), index=True, nullable=True)
     # hmac_hash of the preceding row (genesis "0"*64 for the first row).
-    previous_hash: Mapped[Optional[str]] = mapped_column(String(128), nullable=True)
+    previous_hash: Mapped[str | None] = mapped_column(String(128), nullable=True)
     timestamp: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False, index=True
     )
     # Arbitrary structured context (tool name, agent id, raw decision, ...).
     details: Mapped[Any] = mapped_column(JSONType, nullable=False, default=dict)
 
-    mlbom: Mapped[Optional["MLBOM"]] = relationship(back_populates="audit_events")
-    policy: Mapped[Optional["Policy"]] = relationship(back_populates="audit_events")
+    mlbom: Mapped[MLBOM | None] = relationship(back_populates="audit_events")
+    policy: Mapped[Policy | None] = relationship(back_populates="audit_events")
 
     def __repr__(self) -> str:  # pragma: no cover - debug helper
         return (
@@ -184,22 +190,20 @@ class ApprovalRequest(Base):
     # The kind of critical action requiring approval.
     request_type: Mapped[str] = mapped_column(String(64), index=True, nullable=False)
     # The resource the request targets (e.g. MLBOM id, workload name).
-    resource_id: Mapped[Optional[str]] = mapped_column(String(512), nullable=True)
+    resource_id: Mapped[str | None] = mapped_column(String(512), nullable=True)
     # Free-form description of the requested action + justification.
-    reason: Mapped[Optional[str]] = mapped_column(String(2048), nullable=True)
+    reason: Mapped[str | None] = mapped_column(String(2048), nullable=True)
     # Who requested it (API-key identity / agent id).
-    requested_by: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    requested_by: Mapped[str | None] = mapped_column(String(255), nullable=True)
     # "pending" | "approved" | "rejected"
     status: Mapped[str] = mapped_column(String(32), index=True, nullable=False, default="pending")
     # Who approved/rejected it.
-    approved_by: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
-    approval_reason: Mapped[Optional[str]] = mapped_column(String(2048), nullable=True)
+    approved_by: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    approval_reason: Mapped[str | None] = mapped_column(String(2048), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False, index=True
     )
-    approved_at: Mapped[Optional[datetime]] = mapped_column(
-        DateTime(timezone=True), nullable=True
-    )
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     # Structured context (payload snapshot, risk metadata, ...).
     details: Mapped[Any] = mapped_column(JSONType, nullable=False, default=dict)
 

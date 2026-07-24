@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Project Aegis.
+# SPDX-License-Identifier: Apache-2.0
+
 """Policy evaluation logic for Project Aegis.
 
 The canonical CRUD + evaluation logic lives in :mod:`src.policy_engine.policy_service`.
@@ -5,6 +8,7 @@ This module keeps the MLBOM-oriented evaluation entrypoint and re-exports the
 service helpers so existing imports (`from src.policy_engine.evaluator import
 ...`) continue to work.
 """
+
 from __future__ import annotations
 
 from sqlalchemy.orm import Session

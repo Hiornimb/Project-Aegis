@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Project Aegis.
+# SPDX-License-Identifier: Apache-2.0
+
 """Alert manager — evaluates events and dispatches to configured channels.
 
 Trigger policy (Week 3):
@@ -13,6 +16,7 @@ Dispatch is best-effort and synchronous; callers that want to avoid blocking
 the request path should invoke :func:`dispatch_alert` inside a FastAPI
 ``BackgroundTasks`` (the webhook + audit endpoints already do this).
 """
+
 from __future__ import annotations
 
 import logging
@@ -71,9 +75,14 @@ def dispatch_alert(
 # --------------------------------------------------------------------------- #
 # Typed convenience helpers
 # --------------------------------------------------------------------------- #
-def alert_policy_violation(*, agent_id: str | None, model_name: str | None,
-                           tool_name: str | None, policy_name: str | None,
-                           reason: str | None) -> None:
+def alert_policy_violation(
+    *,
+    agent_id: str | None,
+    model_name: str | None,
+    tool_name: str | None,
+    policy_name: str | None,
+    reason: str | None,
+) -> None:
     """Fire on a blocked agent action."""
     dispatch_alert(
         EVENT_POLICY_VIOLATION,
@@ -93,8 +102,9 @@ def alert_policy_violation(*, agent_id: str | None, model_name: str | None,
     )
 
 
-def alert_shadow_ai(*, workload_name: str, model_name: str | None,
-                    cluster_name: str | None) -> None:
+def alert_shadow_ai(
+    *, workload_name: str, model_name: str | None, cluster_name: str | None
+) -> None:
     """Fire on a discovered workload that has no governing policy."""
     dispatch_alert(
         EVENT_SHADOW_AI,
@@ -112,8 +122,9 @@ def alert_shadow_ai(*, workload_name: str, model_name: str | None,
     )
 
 
-def alert_low_score(*, mlbom_id: int, workload_name: str, score: float,
-                    threshold: int | None = None) -> None:
+def alert_low_score(
+    *, mlbom_id: int, workload_name: str, score: float, threshold: int | None = None
+) -> None:
     """Fire when a scan's governance score drops below the threshold."""
     thr = threshold if threshold is not None else settings.score_alert_threshold
     dispatch_alert(

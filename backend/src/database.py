@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Project Aegis.
+# SPDX-License-Identifier: Apache-2.0
+
 """Database connection, session management, and Base model for Project Aegis.
 
 The database URL is resolved from (in priority order):
@@ -9,10 +12,12 @@ The database URL is resolved from (in priority order):
 A bare ``postgresql://`` URL (as written in ``.env.example``) is rewritten to
 ``postgresql+psycopg://`` so it uses the installed ``psycopg`` (v3) driver.
 """
+
 from __future__ import annotations
 
 import os
-from typing import Any, Generator
+from collections.abc import Generator
+from typing import Any
 
 from sqlalchemy import create_engine
 from sqlalchemy.engine import Engine
@@ -27,7 +32,7 @@ def _resolve_database_url() -> str:
     # SQLAlchemy needs an explicit driver for PostgreSQL. Rewrite a bare
     # `postgresql://` (as used in .env.example) to `postgresql+psycopg://`.
     if url.startswith("postgresql://"):
-        url = "postgresql+psycopg://" + url[len("postgresql://"):]
+        url = "postgresql+psycopg://" + url[len("postgresql://") :]
     return url
 
 
@@ -55,8 +60,6 @@ SessionLocal = sessionmaker(
 
 class Base(DeclarativeBase):
     """Declarative base shared by all SQLAlchemy models."""
-
-    pass
 
 
 def get_db() -> Generator[Session, None, None]:
