@@ -1,4 +1,4 @@
-# Copyright (c) 2026 Project Aegis.
+# Copyright (c) 2026 Hxeleon.
 # SPDX-License-Identifier: Apache-2.0
 
 """Tamper-evident audit trail via an HMAC-SHA256 hash-chain.

@@ -1,4 +1,4 @@
-# Copyright (c) 2026 Project Aegis.
+# Copyright (c) 2026 Hxeleon.
 # SPDX-License-Identifier: Apache-2.0
 
 """End-to-end integration tests for Project Aegis (Week 2).

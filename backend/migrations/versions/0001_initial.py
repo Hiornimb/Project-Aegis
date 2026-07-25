@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Hxeleon.
+# SPDX-License-Identifier: Apache-2.0
+
 """initial schema: mlbom, policy, scan_result
 
 Revision ID: 0001_initial

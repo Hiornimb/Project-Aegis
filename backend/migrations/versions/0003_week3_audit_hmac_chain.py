@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Hxeleon.
+# SPDX-License-Identifier: Apache-2.0
+
 """week 3: audit_log HMAC hash-chain columns
 
 Revision ID: 0003_week3_audit_hmac_chain

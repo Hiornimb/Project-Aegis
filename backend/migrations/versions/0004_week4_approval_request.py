@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Hxeleon.
+# SPDX-License-Identifier: Apache-2.0
+
 """week 4: approval_request table (HITL workflow)
 
 Revision ID: 0004_week4_approval_request

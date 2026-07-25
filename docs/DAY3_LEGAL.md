@@ -8,7 +8,7 @@
 |---|---|---|
 | Third-party license audit | `LICENSE_AUDIT.md` | All direct Python + npm deps with licenses; GPL-family highlighted. |
 | Project license | `LICENSE` | **Apache-2.0** (permissive + patent grant, acquisition-friendly). |
-| Copyright headers | every `.py/.ts/.tsx/.rego` source file | `Copyright (c) 2026 Project Aegis.` + `SPDX-License-Identifier: Apache-2.0` (59 files). |
+| Copyright headers | every `.py/.ts/.tsx/.rego` source file | `Copyright (c) 2026 Hxeleon.` + `SPDX-License-Identifier: Apache-2.0` (67 files). |
 | CLA | `CLA.md` | Contributor License Agreement (individual + corporate), signature block. |
 | NDA template | `NDA_Template.pdf` | Mutual NDA, 11 sections + signatures. Generated with reportlab. |
 

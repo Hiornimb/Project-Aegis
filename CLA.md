@@ -18,7 +18,7 @@ ambiguity about intellectual property rights.
 - **"Contribution"** means any original work of authorship intentionally
   submitted by You to the Project (source code, documentation, designs, issues,
   etc.), excluding submissions conspicuously marked "Not a Contribution."
-- **"Project Owner"** means [Legal Entity Name] ("Project Aegis").
+- **"Project Owner"** means Hxeleon ("Project Aegis").
 - **"Project"** means Project Aegis and its related repositories.
 
 ## 2. Copyright License
@@ -89,4 +89,4 @@ Signature: ________________________________
 
 ---
 
-Project Owner: [Legal Entity Name] · Contact: [legal@project-aegis.example]
+Project Owner: Hxeleon · Contact: [legal@project-aegis.example]

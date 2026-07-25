@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Hxeleon.
+# SPDX-License-Identifier: Apache-2.0
+
 """Alembic environment for Project Aegis.
 
 Reads the database URL from the ``DB_URL`` environment variable (falling back

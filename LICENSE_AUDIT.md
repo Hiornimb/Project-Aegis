@@ -1,10 +1,14 @@
 # LICENSE_AUDIT.md — Third-Party License Audit
 
 **Project:** Project Aegis
-**Audit date:** 2026-07-24
+**Audit date:** 2026-07-24 (verified Day 3 — 2026-07-25)
 **Project license:** Apache-2.0 (see [`LICENSE`](LICENSE))
 **Audit scope:** direct dependencies declared in `backend/requirements.txt`,
 `dashboard-ui/package.json`, `sdk-wrapper/package.json`, `demo-agents/package.json`.
+
+> `backend/pyproject.toml` contains **only** `[tool.ruff]` lint/format
+> configuration — it declares **no** runtime or dev dependencies and is
+> therefore out of scope for license review.
 
 > This is a **direct-dependency** audit. For a complete transitive picture, run
 > `pip-licenses --from=mixed --with-system` (Python) and
@@ -104,19 +108,19 @@ All permissive (MIT/BSD/Apache) **except** psycopg (LGPL).
 ### `sdk-wrapper` (`@aegis/governance-wrapper`)
 | Package | Version | License |
 |---|---|---|
-| governance-sdk | ^0.18.1 (latest 0.19.0) | MIT |
-| typescript (dev) | ^5.4.5 | Apache-2.0 |
-| rimraf (dev) | ^5.0.5 | BlueOak-1.0.0 (permissive) |
-| @types/node (dev) | ^20.12.12 | MIT |
+| governance-sdk | 0.19.0 | MIT |
+| typescript (dev) | 7.0.2 | Apache-2.0 |
+| rimraf (dev) | 6.1.3 | BlueOak-1.0.0 (permissive) |
+| @types/node (dev) | 26.1.1 | MIT |
 
 ### `demo-agents` (`@aegis/demo-agent`)
 | Package | Version | License |
 |---|---|---|
-| langchain | ^1.5.3 | MIT |
-| governance-sdk | ^0.18.1 | MIT |
-| ts-node (dev) | ^10.9.2 | MIT |
-| typescript (dev) | ^5.4.5 | Apache-2.0 |
-| @types/node (dev) | ^20.12.12 | MIT |
+| langchain | 1.5.3 | MIT |
+| governance-sdk | 0.19.0 | MIT |
+| ts-node (dev) | 10.9.2 | MIT |
+| typescript (dev) | 7.0.2 | Apache-2.0 |
+| @types/node (dev) | 26.1.1 | MIT |
 
 All permissive. `BlueOak-1.0.0` (rimraf) is a modern permissive license.
 

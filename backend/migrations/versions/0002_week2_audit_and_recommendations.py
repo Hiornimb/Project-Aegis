@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Hxeleon.
+# SPDX-License-Identifier: Apache-2.0
+
 """week 2: audit_log table + scan_result.recommendations/mocked
 
 Revision ID: 0002_week2_audit_and_recommendations

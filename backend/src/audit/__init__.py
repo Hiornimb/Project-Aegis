@@ -1,4 +1,4 @@
-# Copyright (c) 2026 Project Aegis.
+# Copyright (c) 2026 Hxeleon.
 # SPDX-License-Identifier: Apache-2.0
 
 """Audit subpackage: tamper-evident hash-chain logic for the audit trail."""
