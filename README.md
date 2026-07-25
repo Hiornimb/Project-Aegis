@@ -585,4 +585,4 @@ See [`.env.example`](.env.example) for all environment variables, including:
 
 ## 📜 License
 
-MIT — see `LICENSE` (to be added).
+Apache 2.0 — see `LICENSE` (to be added).
