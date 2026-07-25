@@ -82,3 +82,7 @@ Thumbs.db
 # --- OS / misc ---
 .DS_Store
 *.log
+
+# --- Pitch deck verification renders (regenerated locally) ---
+pitch/deck_*.png
+pitch/verify_*.png
