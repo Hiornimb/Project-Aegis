@@ -1033,7 +1033,7 @@ the backend to enable real scans.
 - Browsers require `ws://` on `http://` origins and `wss://` on `https://`. If
   you serve the dashboard over HTTPS, proxy `/ws` to the backend over `wss://`.
 - Policy CRUD broadcasts are fire-and-forget; if no client is connected the
-  message is simply dropped (not an error).
+  message is simply dropped (not an error)
 
 ---
 
@@ -1084,3 +1084,4 @@ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 See the License for the specific language governing permissions and
 limitations under the License.
 ```
+
